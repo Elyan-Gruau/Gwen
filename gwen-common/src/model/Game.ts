@@ -225,7 +225,6 @@ export class Game {
 
   /**
    * Start a round - player 1 goes first (or player 2 if alternating)
-   * Both clients ask for it, so it does nothing when the round is already running
    * TODO: Implement coin flip to determine who starts
    */
   startRound(): void {
