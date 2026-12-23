@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { Field, Form, Formik } from 'formik';
+import axios from 'axios';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import * as Yup from 'yup';
 
 import { useAuthContext } from '../../../contexts/AuthContext';
@@ -20,12 +21,20 @@ interface LoginFormValues {
   password: string;
 }
 
+const getErrorMessage = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.status === 401
+    ? 'Invalid username or password'
+    : 'Something went wrong, please try again';
+
 export default function LoginForm() {
   const navigate = useNavigate();
   const { setUser } = useAuthContext();
-  const { mutate: login, isPending, isError } = useLogin();
+  const { mutate: login, isPending, isError, error } = useLogin();
 
-  const handleSubmit = (values: LoginFormValues) => {
+  const handleSubmit = (
+    values: LoginFormValues,
+    { setSubmitting }: FormikHelpers<LoginFormValues>,
+  ) => {
     login(
       { data: { username: values.username, password: values.password } },
       {
@@ -34,6 +43,7 @@ export default function LoginForm() {
           setUser(response.user);
           navigate(ROUTES.HOME);
         },
+        onSettled: () => setSubmitting(false),
       },
     );
   };
@@ -52,8 +62,8 @@ export default function LoginForm() {
           <h2 className={styles.title}>Log in</h2>
 
           {isError && (
-            <div className={styles.error}>
-              {/*{error instanceof Error ? error.message : 'Une erreur est survenue'}*/}
+            <div className={styles.error} role="alert">
+              {getErrorMessage(error)}
             </div>
           )}
 
