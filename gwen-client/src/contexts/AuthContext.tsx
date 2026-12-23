@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { type DTOUser, useGetCurrentUser } from 'gwen-generated-api';
-import { initializeAuth, logout as logoutUser } from '../hooks/apis/AuthAPI';
+import { hasAuthToken, initializeAuth, logout as logoutUser } from '../hooks/apis/AuthAPI';
 
 interface AuthContextType {
   isInitialized: boolean;
@@ -14,6 +15,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
+  const queryClient = useQueryClient();
   const [isInitialized, setIsInitialized] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [user, setUser] = useState<DTOUser | null>(null);
@@ -28,7 +30,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     isError,
   } = useGetCurrentUser({
     query: {
-      enabled: true,
+      enabled: hasAuthToken(),
       retry: false,
     },
   });
@@ -38,7 +40,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return;
     }
 
-    if (currentUser) {
+    if (currentUser && hasAuthToken()) {
       setUser(currentUser as DTOUser);
       setIsAuthenticated(true);
     } else if (isError) {
@@ -51,6 +53,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const handleLogout = () => {
     logoutUser();
+    queryClient.clear();
     setUser(null);
     setIsAuthenticated(false);
   };
