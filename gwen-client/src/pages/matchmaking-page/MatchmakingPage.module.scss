@@ -104,6 +104,10 @@
 
 .notSearching {
   padding: tokens.$spacing-xl;
-  color: var(--color-text-faded);
+  color: var(--color-text-light);
   font-size: 1.1rem;
+
+  p {
+    margin: 0 0 tokens.$spacing-lg;
+  }
 }

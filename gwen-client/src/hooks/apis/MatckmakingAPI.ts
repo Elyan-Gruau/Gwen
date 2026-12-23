@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
-import { io, Socket } from 'socket.io-client';
+import { io } from 'socket.io-client';
 import {
+  MATCHMAKING_ERROR,
   MATCHMAKING_FOUND,
   MATCHMAKING_JOIN,
   MATCHMAKING_JOINED,
@@ -14,17 +15,19 @@ const SOCKET_BASE_URL = import.meta.env.VITE_SOCKET_URL || API_BASE_URL.replace(
 
 export type UseMatchmakingResult = {
   isSearching: boolean;
+  error: string | null;
   queuePosition: number;
   poolSize: number;
   searchRange?: { minElo: number; maxElo: number; range: number } | null;
   searchTimeMs: number;
-  joinMatchmakingPool: (deckId?: string) => void;
-  leaveMatchmakingPool: () => void;
 };
 
-export const useMatchmaking = (userId: string | null): UseMatchmakingResult => {
-  const [socket, setSocket] = useState<Socket | null>(null);
+export const useMatchmaking = (
+  userId: string | null,
+  deckId: string | null,
+): UseMatchmakingResult => {
   const [isSearching, setIsSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [queuePosition, setQueuePosition] = useState(0);
   const [poolSize, setPoolSize] = useState(0);
   const [searchRange, setSearchRange] = useState<{
@@ -37,12 +40,24 @@ export const useMatchmaking = (userId: string | null): UseMatchmakingResult => {
   const [userElo, setUserElo] = useState(1200); // default ELO
 
   useEffect(() => {
-    if (!userId) {
+    if (!userId || !deckId) {
       return;
     }
 
     const newSocket = io(SOCKET_BASE_URL, {
       auth: { userId },
+    });
+
+    const joinQueue = () => {
+      setError(null);
+      newSocket.emit(MATCHMAKING_JOIN, { userId, deckId });
+    };
+
+    newSocket.on('connect', joinQueue);
+    newSocket.on('disconnect', () => setIsSearching(false));
+
+    newSocket.on('connect_error', () => {
+      setError('Unable to reach the server, trying again...');
     });
 
     // Server events
@@ -56,6 +71,11 @@ export const useMatchmaking = (userId: string | null): UseMatchmakingResult => {
       setSearchStartTime(Date.now());
     });
 
+    newSocket.on(MATCHMAKING_ERROR, (data) => {
+      setIsSearching(false);
+      setError(data.message);
+    });
+
     newSocket.on(MATCHMAKING_POOL_SIZE, (data) => {
       setPoolSize(data.size ?? 0);
     });
@@ -64,8 +84,6 @@ export const useMatchmaking = (userId: string | null): UseMatchmakingResult => {
       // Redirect to game page
       window.location.href = getGameURL(data.gameId);
     });
-
-    setSocket(newSocket);
 
     const handleBeforeUnload = () => {
       // Notify the server that the user is leaving the queue
@@ -81,7 +99,7 @@ export const useMatchmaking = (userId: string | null): UseMatchmakingResult => {
       // Then close the socket connection
       newSocket.disconnect();
     };
-  }, [userId]);
+  }, [userId, deckId]);
 
   // Update search time and range every 500ms
   useEffect(() => {
@@ -105,26 +123,10 @@ export const useMatchmaking = (userId: string | null): UseMatchmakingResult => {
     return () => clearInterval(interval);
   }, [isSearching, searchStartTime, userElo]);
 
-  const joinMatchmakingPool = (deckId?: string) => {
-    socket?.emit(MATCHMAKING_JOIN, {
-      userId,
-      deckId,
-    });
-  };
-
-  const leaveMatchmakingPool = () => {
-    socket?.emit(MATCHMAKING_LEAVE, { userId });
-    setIsSearching(false);
-    setSearchStartTime(null);
-    setSearchRange(null);
-    setSearchTimeMs(0);
-  };
-
   return {
     isSearching,
+    error,
     queuePosition,
-    joinMatchmakingPool,
-    leaveMatchmakingPool,
     poolSize,
     searchRange,
     searchTimeMs,

@@ -13,9 +13,6 @@ const setAxiosAuthToken = (token: string | null) => {
   }
 };
 
-/**
- * Whether a token is stored, i.e. there is a session to restore.
- */
 export const hasAuthToken = () => localStorage.getItem(AUTH_TOKEN_KEY) !== null;
 
 /**

@@ -3,35 +3,20 @@ import { useMatchmaking } from '../../hooks/apis/MatckmakingAPI';
 import { useAuthContext } from '../../contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
-import { useEffect } from 'react';
+import Button from '../../components/reusable/button/Button';
+import Spinner from '../../components/spinner/Spinner';
 
 const MatchmakingPage = () => {
   const { user } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
-  const {
-    isSearching,
-    queuePosition,
-    poolSize,
-    leaveMatchmakingPool,
-    joinMatchmakingPool,
-    searchRange,
-    searchTimeMs,
-  } = useMatchmaking(user?.id ?? null);
+  const deckId = (location.state as { deckId?: string } | null)?.deckId ?? null;
+  const { isSearching, error, queuePosition, poolSize, searchRange, searchTimeMs } = useMatchmaking(
+    user?.id ?? null,
+    deckId,
+  );
 
-  const deckId = (location.state as { deckId?: string })?.deckId;
-
-  useEffect(() => {
-    if (user?.id && !isSearching && deckId) {
-      joinMatchmakingPool(deckId);
-    }
-  }, [user?.id, isSearching, deckId, joinMatchmakingPool]);
-
-  const handleCancel = () => {
-    // Leave the matchmaking queue and navigate back to the home page
-    leaveMatchmakingPool();
-    navigate(ROUTES.HOME);
-  };
+  const handleCancel = () => navigate(ROUTES.HOME);
 
   const formatTime = (ms: number) => {
     const seconds = Math.floor(ms / 1000);
@@ -78,8 +63,17 @@ const MatchmakingPage = () => {
             Cancel matchmaking
           </button>
         </div>
+      ) : error || !deckId ? (
+        <div className={styles.notSearching}>
+          <p role={error ? 'alert' : undefined}>
+            {error ?? 'You are not currently searching for a match.'}
+          </p>
+          <Button size="lg" onClick={() => navigate(ROUTES.PLAY)}>
+            Choose a deck
+          </Button>
+        </div>
       ) : (
-        <p className={styles.notSearching}>You are not currently searching for a match.</p>
+        <Spinner />
       )}
     </div>
   );

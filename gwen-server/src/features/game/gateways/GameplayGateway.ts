@@ -20,8 +20,10 @@ export class GameplayGateway {
       console.log(`Socket connected for gameplay: ${socket.id}`);
 
       // Join a game room
-      socket.on('gameplay:join-game', (data: { gameId: string }) => {
-        const { gameId } = data;
+      socket.on('gameplay:join-game', (data?: { gameId?: unknown }) => {
+        const gameId = data?.gameId;
+        if (typeof gameId !== 'string') return;
+
         socket.join(`game:${gameId}`);
 
         // Track the socket in the game room

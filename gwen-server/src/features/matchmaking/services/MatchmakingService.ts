@@ -1,18 +1,18 @@
+import type { Player } from 'gwen-common';
 import type { UserService } from '../../auth/services/UserService.js';
 import type { GameService } from '../../game/services/GameService.js';
 import type { UserFactionDeckService } from '../../auth/services/UserFactionDeckService.js';
 import { GameManager } from '../../game/services/GameManager';
 
+export type Match = { player1: string; player2: string; gameId: string };
+
+type PoolEntry = { userId: string; elo: number; timestamp: number; player: Player };
+
 export class MatchmakingService {
-  // Map: userId → { userId, elo, timestamp, deckId }
-  private readonly matchmakingPool: Map<
-    string,
-    { userId: string; elo: number; timestamp: number; deckId?: string }
-  > = new Map();
+  private readonly matchmakingPool: Map<string, PoolEntry> = new Map();
   private matchCheckInterval: NodeJS.Timeout | null = null;
-  private onMatchFound:
-    | ((match: { player1: string; player2: string; gameId: string }) => Promise<void>)
-    | null = null;
+  private onMatchFound: ((match: Match) => void) | null = null;
+  private onMatchFailed: ((userIds: string[]) => void) | null = null;
 
   constructor(
     private readonly userService: UserService,
@@ -38,106 +38,52 @@ export class MatchmakingService {
     }
   }
 
-  setOnMatchFoundCallback(
-    callback: (match: { player1: string; player2: string; gameId: string }) => Promise<void>,
-  ) {
+  setOnMatchFoundCallback(callback: (match: Match) => void) {
     this.onMatchFound = callback;
   }
 
+  setOnMatchFailedCallback(callback: (userIds: string[]) => void) {
+    this.onMatchFailed = callback;
+  }
+
   private async checkForMatches() {
-    const processedUsers = new Set<string>();
-
-    for (const [userId] of this.matchmakingPool) {
-      if (processedUsers.has(userId)) continue;
-
-      const userEntry = this.matchmakingPool.get(userId);
-      if (!userEntry) continue;
-
-      const opponent = this.findOpponentWithExpandingRange(userId);
-
-      if (opponent) {
-        processedUsers.add(userId);
-        processedUsers.add(opponent.userId);
-
-        // Remove both from pool
-        this.matchmakingPool.delete(userId);
-        this.matchmakingPool.delete(opponent.userId);
-
-        try {
-          // Create game
-          const deckId = userEntry.deckId || '';
-          const opponentDeckId = opponent.deckId || '';
-
-          console.log('Creating game from periodic check...');
-          const game = await this.gameService.createGame(
-            userId,
-            deckId,
-            opponent.userId,
-            opponentDeckId,
-          );
-          console.log('Game created with id: ', game._id?.toString());
-
-          await GameManager.getInstance().activateGame(game);
-          console.log('Game activated');
-
-          const match = {
-            player1: userId,
-            player2: opponent.userId,
-            gameId: game._id?.toString() || '',
-          };
-
-          if (this.onMatchFound) {
-            await this.onMatchFound(match);
-          }
-        } catch (error) {
-          console.error('Error creating game from periodic check:', error);
-          // Re-add users to pool on error
-          this.matchmakingPool.set(userId, userEntry);
-          this.matchmakingPool.set(opponent.userId, opponent);
-        }
-      }
+    for (const userId of [...this.matchmakingPool.keys()]) {
+      await this.findMatch(userId);
     }
   }
 
-  async joinPool(userId: string, elo: number, deckId?: string) {
-    // Add user to the pool
-    const timestamp = Date.now();
-    this.matchmakingPool.set(userId, {
-      userId,
-      elo,
-      timestamp,
-      deckId,
-    });
+  joinPool(player: Player, elo: number) {
+    const userId = player.getUserId();
+    this.matchmakingPool.set(userId, { userId, elo, timestamp: Date.now(), player });
+  }
 
-    // Try to find an opponent immediately
+  async findMatch(userId: string): Promise<void> {
+    const user = this.matchmakingPool.get(userId);
     const opponent = this.findOpponentWithExpandingRange(userId);
+    if (!user || !opponent) return;
 
-    if (opponent) {
-      // Remove both from pool
-      this.matchmakingPool.delete(userId);
-      this.matchmakingPool.delete(opponent.userId);
+    this.matchmakingPool.delete(user.userId);
+    this.matchmakingPool.delete(opponent.userId);
 
-      // Create game
-      console.log('Creating game ...');
+    try {
       const game = await this.gameService.createGame(
-        userId,
-        deckId || '',
+        user.userId,
+        user.player.getDeck().getFactionId(),
         opponent.userId,
-        opponent.deckId || '',
+        opponent.player.getDeck().getFactionId(),
       );
+      GameManager.getInstance().activateGame(game, user.player, opponent.player);
       console.log('Game created with id: ', game._id?.toString());
 
-      await GameManager.getInstance().activateGame(game);
-      console.log('Game activated');
-
-      return {
-        player1: userId,
+      this.onMatchFound?.({
+        player1: user.userId,
         player2: opponent.userId,
         gameId: game._id?.toString() || '',
-      };
+      });
+    } catch (error) {
+      console.error('Error creating game:', error);
+      this.onMatchFailed?.([user.userId, opponent.userId]);
     }
-
-    return null;
   }
 
   /**
