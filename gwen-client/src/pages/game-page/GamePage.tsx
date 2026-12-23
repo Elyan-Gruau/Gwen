@@ -10,15 +10,14 @@ import {
 import Spinner from '../../components/spinner/Spinner';
 import { GameMapper } from '../../services/GameMapper';
 import { useAuthContext } from '../../contexts/AuthContext';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { soundService } from '../../services/SoundService';
 
 const GamePage = () => {
   const { gameId } = useParams<{ gameId: string }>();
   const { user } = useAuthContext();
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
-  const [showRoundEnd, setShowRoundEnd] = useState(false);
-  const [showGameEnd, setShowGameEnd] = useState(false);
+  const [dismissedRound, setDismissedRound] = useState<number | null>(null);
 
   // Poll game state every 1 second
   const {
@@ -31,64 +30,65 @@ const GamePage = () => {
     },
   });
 
-  const startRoundMutation = useStartRound();
+  // Retried because nothing else starts the round if this request is lost
+  const { mutate: startRound } = useStartRound({ mutation: { retry: 3 } });
+
+  const phase = game?.game.phase;
+  const lastRound = game?.game.lastRoundResult?.round ?? null;
+  const showRoundEnd = phase === 'REDRAW' && dismissedRound !== lastRound;
+  const showGameEnd = phase === 'END';
 
   const soundedRoundRef = useRef(false);
   const soundedGameRef = useRef(false);
 
-  // Detect when round ends (phase transitions to REDRAW)
+  // Play a sound when a round ends (phase transitions to REDRAW)
   useEffect(() => {
-    if (game?.game.phase === 'REDRAW' && !showRoundEnd && !showGameEnd) {
-      setShowRoundEnd(true);
-      if (!soundedRoundRef.current) {
-        soundedRoundRef.current = true;
-        const myResult = game.game.lastRoundResult;
-        const isWin =
-          user &&
-          myResult?.player1_result &&
-          (game.game.player1?.userId === user.id
-            ? myResult.player1_result === 'WIN'
-            : myResult.player2_result === 'WIN');
-        isWin ? soundService.playRoundWin() : soundService.playRoundLoss();
-      }
-    } else if (game?.game.phase !== 'REDRAW') {
+    if (game?.game.phase !== 'REDRAW') {
       soundedRoundRef.current = false;
+      return;
     }
-  }, [game?.game.phase, showRoundEnd, showGameEnd, game?.game.lastRoundResult, user]);
+    if (soundedRoundRef.current) return;
+    soundedRoundRef.current = true;
 
-  // Detect when game ends (phase transitions to END)
-  useEffect(() => {
-    if (game?.game.phase === 'END' && !showGameEnd) {
-      setShowGameEnd(true);
-      if (!soundedGameRef.current) {
-        soundedGameRef.current = true;
-        const endResult = game.game.gameEndResult;
-        const isWin =
-          user &&
-          endResult &&
-          (endResult.player1_id === user.id
-            ? endResult.player1_result === 'WIN'
-            : endResult.player2_result === 'WIN');
-        isWin ? soundService.playGameWin() : soundService.playGameLoss();
-      }
+    const roundResult = game.game.lastRoundResult;
+    const myResult =
+      game.game.player1?.userId === user?.id
+        ? roundResult?.player1_result
+        : roundResult?.player2_result;
+    if (myResult === 'WIN') {
+      soundService.playRoundWin();
+    } else {
+      soundService.playRoundLoss();
     }
-  }, [game?.game.phase, showGameEnd, game?.game.gameEndResult, user]);
+  }, [game, user]);
 
+  // Play a sound when the game ends (phase transitions to END)
   useEffect(() => {
-    // Auto-start round when both players are present and game is waiting or ready for next round
-    if (
-      game &&
-      !showRoundEnd &&
-      !showGameEnd &&
-      ['WAITING_FOR_PLAYERS', 'REDRAW', 'FLIP_COIN'].includes(game.game.phase) &&
-      game.game.player1 &&
-      game.game.player2
-    ) {
-      startRoundMutation.mutateAsync({ gameId: gameId! }).catch((error) => {
-        console.error('Failed to start round:', error);
-      });
+    if (game?.game.phase !== 'END' || soundedGameRef.current) return;
+    soundedGameRef.current = true;
+
+    const endResult = game.game.gameEndResult;
+    const myResult =
+      endResult?.player1_id === user?.id ? endResult?.player1_result : endResult?.player2_result;
+    if (myResult === 'WIN') {
+      soundService.playGameWin();
+    } else {
+      soundService.playGameLoss();
     }
-  }, [game, gameId, showRoundEnd, showGameEnd, startRoundMutation]);
+  }, [game, user]);
+
+  // Start the first round as soon as the game is loaded
+  useEffect(() => {
+    if (phase === 'WAITING_FOR_PLAYERS' || phase === 'FLIP_COIN') {
+      startRound({ gameId: gameId! }, { onSuccess: () => void refetch() });
+    }
+  }, [phase, gameId, startRound, refetch]);
+
+  // Start the next round once the round result has been shown
+  const handleRoundEndComplete = useCallback(() => {
+    setDismissedRound(lastRound);
+    startRound({ gameId: gameId! }, { onSuccess: () => void refetch() });
+  }, [lastRound, gameId, startRound, refetch]);
 
   useEffect(() => {
     // Clear selected card when it's not your turn
@@ -120,9 +120,7 @@ const GamePage = () => {
         gameId={gameId!}
         refetchGame={refetch}
         showRoundEnd={showRoundEnd}
-        onRoundEndComplete={() => {
-          setShowRoundEnd(false);
-        }}
+        onRoundEndComplete={handleRoundEndComplete}
         showGameEnd={showGameEnd}
       />
     </div>

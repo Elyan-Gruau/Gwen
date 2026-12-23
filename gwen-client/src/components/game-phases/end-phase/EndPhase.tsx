@@ -6,6 +6,8 @@ import Gems from '../../game-view/gem/Gems';
 import { ROUTES } from '../../../constants/routes';
 import styles from './EndPhase.module.scss';
 
+const CLOSING_ANIMATION_MS = 300;
+
 export type EndPhaseProps = {
   /** Is this the end of a round or the end of the game? */
   mode: 'roundEnd' | 'gameEnd';
@@ -52,14 +54,16 @@ const EndPhase = ({
   // Auto-close round end overlay
   useEffect(() => {
     if (mode === 'roundEnd') {
-      const timer = setTimeout(() => {
-        setIsClosing(true);
-        setTimeout(() => {
-          onRoundEndComplete?.();
-        }, 300); // Animation duration
-      }, roundEndDuration);
+      const closingTimer = setTimeout(() => setIsClosing(true), roundEndDuration);
+      const completeTimer = setTimeout(
+        () => onRoundEndComplete?.(),
+        roundEndDuration + CLOSING_ANIMATION_MS,
+      );
 
-      return () => clearTimeout(timer);
+      return () => {
+        clearTimeout(closingTimer);
+        clearTimeout(completeTimer);
+      };
     }
   }, [mode, roundEndDuration, onRoundEndComplete]);
 
@@ -87,7 +91,7 @@ const EndPhase = ({
         className={styles.roundEndOverlay}
         style={{
           opacity: isClosing ? 0 : 1,
-          transition: 'opacity 300ms ease',
+          transition: `opacity ${CLOSING_ANIMATION_MS}ms ease`,
         }}
       >
         <div className={styles.roundEndContent}>
