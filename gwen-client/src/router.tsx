@@ -60,7 +60,11 @@ export const router = createBrowserRouter([
       },
       {
         path: ROUTES.DECK_BUILDER,
-        element: <DeckBuilder />,
+        element: (
+          <ProtectedRoute>
+            <DeckBuilder />
+          </ProtectedRoute>
+        ),
       },
       {
         path: ROUTES.RULES,
@@ -70,6 +74,10 @@ export const router = createBrowserRouter([
   },
   {
     path: ROUTES.GAME,
-    element: <GamePage />,
+    element: (
+      <ProtectedRoute>
+        <GamePage />
+      </ProtectedRoute>
+    ),
   },
 ]);
