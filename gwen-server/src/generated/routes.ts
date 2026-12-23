@@ -2,7 +2,8 @@
 /* eslint-disable */
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import type { TsoaRoute } from '@tsoa/runtime';
-import { fetchMiddlewares, ExpressTemplateService } from '@tsoa/runtime';
+import { fetchMiddlewares, failureToReport, isAnonymousFallback } from '@tsoa/runtime';
+import { ExpressTemplateService } from '@tsoa/runtime/express';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { StatusController } from './../features/status/controllers/StatusController';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
@@ -483,6 +484,7 @@ export function RegisterRoutes(app: Router) {
           args: argsStatusController_getHealth,
           request,
           response,
+          next,
         });
 
         const controller = new StatusController();
@@ -522,6 +524,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_getGameWithMetadataById,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -557,6 +560,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_getGame,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -592,6 +596,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_endRound,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -627,6 +632,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_startRound,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -663,6 +669,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_placeCard,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -699,6 +706,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_passTurn,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -735,6 +743,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_resignGame,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -771,6 +780,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_finishGame,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -812,6 +822,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_getGameHistory,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -847,6 +858,7 @@ export function RegisterRoutes(app: Router) {
           args: argsGameController_abandonGame,
           request,
           response,
+          next,
         });
 
         const controller = new GameController();
@@ -889,6 +901,7 @@ export function RegisterRoutes(app: Router) {
           args: argsUserFactionDeckController_getUserFactionDecks,
           request,
           response,
+          next,
         });
 
         const controller = new UserFactionDeckController();
@@ -934,6 +947,7 @@ export function RegisterRoutes(app: Router) {
           args: argsUserFactionDeckController_getOrCreateUserFactionDeck,
           request,
           response,
+          next,
         });
 
         const controller = new UserFactionDeckController();
@@ -978,6 +992,7 @@ export function RegisterRoutes(app: Router) {
           args: argsUserFactionDeckController_updateUserFactionDeck,
           request,
           response,
+          next,
         });
 
         const controller = new UserFactionDeckController();
@@ -1021,6 +1036,7 @@ export function RegisterRoutes(app: Router) {
           args: argsUserFactionDeckController_deleteUserFactionDeck,
           request,
           response,
+          next,
         });
 
         const controller = new UserFactionDeckController();
@@ -1073,6 +1089,7 @@ export function RegisterRoutes(app: Router) {
           args: argsUserFactionDeckController_setFavoriteDeck,
           request,
           response,
+          next,
         });
 
         const controller = new UserFactionDeckController();
@@ -1112,6 +1129,7 @@ export function RegisterRoutes(app: Router) {
           args: argsUserFactionDeckController_getFavoriteDeck,
           request,
           response,
+          next,
         });
 
         const controller = new UserFactionDeckController();
@@ -1147,6 +1165,7 @@ export function RegisterRoutes(app: Router) {
           args: argsAuthController_login,
           request,
           response,
+          next,
         });
 
         const controller = new AuthController();
@@ -1182,6 +1201,7 @@ export function RegisterRoutes(app: Router) {
           args: argsAuthController_register,
           request,
           response,
+          next,
         });
 
         const controller = new AuthController();
@@ -1222,6 +1242,7 @@ export function RegisterRoutes(app: Router) {
           args: argsAuthController_getCurrentUser,
           request,
           response,
+          next,
         });
 
         const controller = new AuthController();
@@ -1257,6 +1278,7 @@ export function RegisterRoutes(app: Router) {
           args: argsAuthController_getUser,
           request,
           response,
+          next,
         });
 
         const controller = new AuthController();
@@ -1294,6 +1316,7 @@ export function RegisterRoutes(app: Router) {
       };
 
       const secMethodOrPromises: Promise<any>[] = [];
+      const attempts: Promise<any>[] = [];
       for (const secMethod of security) {
         if (Object.keys(secMethod).length > 1) {
           const secMethodAndPromises: Promise<any>[] = [];
@@ -1308,6 +1331,7 @@ export function RegisterRoutes(app: Router) {
 
           // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 
+          attempts.push(...secMethodAndPromises);
           secMethodOrPromises.push(
             Promise.all(secMethodAndPromises).then((users) => {
               return users[0];
@@ -1315,11 +1339,14 @@ export function RegisterRoutes(app: Router) {
           );
         } else {
           for (const name in secMethod) {
-            secMethodOrPromises.push(
-              expressAuthenticationRecasted(request, name, secMethod[name], response).catch(
-                pushAndRethrow,
-              ),
-            );
+            const attempt = expressAuthenticationRecasted(
+              request,
+              name,
+              secMethod[name],
+              response,
+            ).catch(pushAndRethrow);
+            attempts.push(attempt);
+            secMethodOrPromises.push(attempt);
           }
         }
       }
@@ -1336,14 +1363,21 @@ export function RegisterRoutes(app: Router) {
 
         next();
       } catch (err) {
-        // Show most recent error as response
-        const error = failedAttempts.pop();
-        error.status = error.status || 401;
+        // An empty security entry (`@Security({})`) allows requests without credentials
+        const fallback = isAnonymousFallback(security, attempts);
+        const anonymous = fallback !== false && (await fallback);
 
         // Response was sent in middleware, abort
         if (response.writableEnded) {
           return;
         }
+
+        if (anonymous) {
+          return next();
+        }
+
+        const error = failureToReport(security, failedAttempts);
+        error.status = error.status || 401;
         next(error);
       }
 

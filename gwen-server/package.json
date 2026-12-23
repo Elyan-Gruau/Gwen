@@ -32,12 +32,11 @@
     "socket.io-client": "^4.8.3",
     "swagger-jsdoc": "^6.2.8",
     "swagger-ui-express": "^5.0.0",
-    "tsoa": "^7.0.0-alpha.0"
+    "tsoa": "^7.0.0-rc.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@openapitools/openapi-generator-cli": "^2.13.0",
-    "@tsoa/cli": "^7.0.0-alpha.0",
+    "@tsoa/cli": "^7.0.0-rc.0",
     "@types/express": "^5.0.6",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.0.0",

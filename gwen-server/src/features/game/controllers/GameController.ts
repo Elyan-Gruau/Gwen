@@ -4,7 +4,7 @@ import {
   Get,
   Path,
   Post,
-  Query,
+  QueryParam,
   Response,
   Route,
   SuccessResponse,
@@ -289,8 +289,8 @@ export class GameController extends Controller {
   @Response('500', 'Server error')
   public async getGameHistory(
     @Path() userId: string,
-    @Query() page?: number,
-    @Query() limit?: number,
+    @QueryParam() page?: number,
+    @QueryParam() limit?: number,
   ): Promise<DTOGameHistoryPage> {
     try {
       const p = page ?? 0;

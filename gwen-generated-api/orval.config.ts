@@ -7,14 +7,11 @@ export default defineConfig({
       target: './src/generated/api.ts',
       schemas: './src/generated/model',
       client: 'react-query',
+      httpClient: 'axios',
       override: {
         mutator: {
           path: './src/mutator/axios.ts',
           name: 'customInstance',
-        },
-        query: {
-          useQuery: true,
-          useMutation: true,
         },
       },
     },
