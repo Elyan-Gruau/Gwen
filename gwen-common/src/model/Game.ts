@@ -225,14 +225,16 @@ export class Game {
 
   /**
    * Start a round - player 1 goes first (or player 2 if alternating)
+   * Both clients ask for it, so it does nothing when the round is already running
    * TODO: Implement coin flip to determine who starts
    */
   startRound(): void {
+    if (this.phase === 'PLAY_CARDS') return;
+
     if (
       this.phase !== 'WAITING_FOR_PLAYERS' &&
       this.phase !== 'FLIP_COIN' &&
-      this.phase !== 'REDRAW' &&
-      this.phase !== 'PLAY_CARDS'
+      this.phase !== 'REDRAW'
     ) {
       throw new Error(`Cannot start round during phase: ${this.phase}`);
     }
@@ -400,6 +402,9 @@ export class Game {
     if (this.phase !== 'PLAY_CARDS') {
       throw new Error('Cannot end round that is not in PLAY_CARDS phase');
     }
+    if (!this.haveBothPlayersPassed()) {
+      throw new Error('Cannot end round before both players have passed');
+    }
 
     this.determineRoundResult();
   }
@@ -410,7 +415,7 @@ export class Game {
    * Determines winner by score and updates gem counts
    * Game ends when any player reaches 0 gems
    */
-  determineRoundResult(): void {
+  private determineRoundResult(): void {
     const p1Score = this.player1Rows.updateScore();
     const p2Score = this.player2Rows.updateScore();
 
@@ -528,7 +533,7 @@ export class Game {
     if (userId !== this.currentPlayerTurnUserId) return;
 
     const otherPlayerId = this.getOtherPlayerId(userId);
-    const otherPlayer = this.getOtherPlayer(otherPlayerId);
+    const otherPlayer = this.getOtherPlayer(userId);
 
     if (otherPlayer.hasPassed()) {
       // Opponent already passed the round → timing out here ends the round
@@ -544,6 +549,10 @@ export class Game {
    * Resign from the game - the resigning player loses, the opponent wins
    */
   resign(resigningPlayerId: string): void {
+    if (this.phase === 'END') {
+      throw new Error('Cannot resign: the game is already over');
+    }
+
     const opponentId = this.getOtherPlayerId(resigningPlayerId);
 
     this.gameResult = new Map([
