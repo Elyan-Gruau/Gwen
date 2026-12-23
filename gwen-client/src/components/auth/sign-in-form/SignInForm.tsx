@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { Field, Form, Formik } from 'formik';
+import axios from 'axios';
+import { Field, Form, Formik, type FormikHelpers } from 'formik';
 import * as Yup from 'yup';
 
 import { useAuthContext } from '../../../contexts/AuthContext';
@@ -14,6 +15,7 @@ const validationSchema = Yup.object().shape({
   username: Yup.string()
     .min(3, 'Username must contain at least 3 characters')
     .max(20, 'Username cannot exceed 20 characters')
+    .matches(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, digits and underscores')
     .required('Username is required'),
   email: Yup.string().email('Invalid email').required('Email is required'),
   password: Yup.string()
@@ -33,12 +35,20 @@ interface SignInFormValues {
   confirmPassword: string;
 }
 
+const getErrorMessage = (error: unknown) =>
+  axios.isAxiosError(error) && error.response?.status === 409
+    ? 'This username or email is already taken'
+    : 'Something went wrong, please try again';
+
 export default function SignInForm() {
   const navigate = useNavigate();
   const { setUser } = useAuthContext();
-  const { mutate: register, isPending, isError } = useRegister();
+  const { mutate: register, isPending, isError, error } = useRegister();
 
-  const handleSubmit = (values: SignInFormValues) => {
+  const handleSubmit = (
+    values: SignInFormValues,
+    { setSubmitting }: FormikHelpers<SignInFormValues>,
+  ) => {
     register(
       {
         data: {
@@ -53,6 +63,7 @@ export default function SignInForm() {
           setUser(response.user);
           navigate(ROUTES.HOME);
         },
+        onSettled: () => setSubmitting(false),
       },
     );
   };
@@ -73,8 +84,8 @@ export default function SignInForm() {
           <h2 className={styles.title}>Create an Account</h2>
 
           {isError && (
-            <div className={styles.error}>
-              {/*{error instanceof Error ? error.message : 'An error occurred'}*/}
+            <div className={styles.error} role="alert">
+              {getErrorMessage(error)}
             </div>
           )}
 
