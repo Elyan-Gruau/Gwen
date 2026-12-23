@@ -49,7 +49,7 @@ export class GameRepository {
   ): Promise<{ content: DBGame[]; total: number }> {
     const filter = {
       $or: [{ player1_id: playerId }, { player2_id: playerId }],
-      status: { $in: ['FINISHED', 'ABANDONED'] },
+      status: { $in: ['FINISHED', 'ABANDONED'] as const },
     };
     const [content, total] = await Promise.all([
       GameModel.find(filter)
