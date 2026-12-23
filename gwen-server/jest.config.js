@@ -22,6 +22,7 @@ export default {
           skipLibCheck: true,
           experimentalDecorators: true,
           emitDecoratorMetadata: true,
+          paths: { 'gwen-common': ['../gwen-common/src/index.ts'] },
         },
       },
     ],
