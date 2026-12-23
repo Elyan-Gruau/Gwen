@@ -1,9 +1,10 @@
 import type { Server, Socket } from 'socket.io';
-import type { MatchmakingService } from './services/MatchmakingService.js';
+import type { Match, MatchmakingService } from './services/MatchmakingService.js';
 import type { UserService } from '../auth/services/UserService.js';
 import type { UserFactionDeckService } from '../auth/services/UserFactionDeckService.js';
 import { GameManager } from '../game/services/GameManager.js';
 import {
+  MATCHMAKING_ERROR,
   MATCHMAKING_FOUND,
   MATCHMAKING_JOIN,
   MATCHMAKING_JOINED,
@@ -12,9 +13,12 @@ import {
   MATCHMAKING_POOL_SIZE,
 } from 'gwen-common';
 
+type JoinRequest = { userId: string; socketId: string };
+
+type MatchmakingError = { message: string; code?: string };
+
 export class MatchmakingGateway {
-  // Map: userId → Socket.id (to retrieve connections)
-  private userSockets: Map<string, string> = new Map();
+  private latestJoinRequests: Map<string, JoinRequest> = new Map();
   private gameManager: GameManager;
 
   constructor(
@@ -24,8 +28,8 @@ export class MatchmakingGateway {
     private userFactionDeckService: UserFactionDeckService,
   ) {
     this.gameManager = GameManager.getInstance();
-    // Set up callback for when matches are found periodically
     this.matchmakingService.setOnMatchFoundCallback((match) => this.notifyMatch(match));
+    this.matchmakingService.setOnMatchFailedCallback((userIds) => this.notifyFailure(userIds));
     this.setupListeners();
   }
 
@@ -33,105 +37,99 @@ export class MatchmakingGateway {
     this.io.on('connection', (socket: Socket) => {
       console.log(`User connected: ${socket.id}`);
 
-      // User joins the matchmaking queue
-      socket.on(MATCHMAKING_JOIN, async (data) => {
-        const { userId, deckId } = data;
-
-        try {
-          // Fetch user from database to get their ELO
-          const user = await this.userService.getUserById(userId);
-
-          if (!user) {
-            socket.emit('error', { message: 'User not found' });
-            return;
-          }
-
-          // Check if user has at least one valid deck
-          const hasValidDeck = await this.userFactionDeckService.hasValidDeck(userId);
-          if (!hasValidDeck) {
-            socket.emit('error', {
-              message: 'You must have at least one valid deck to play',
-              code: 'NO_VALID_DECK',
-            });
-            return;
-          }
-
-          const userElo = user.elo;
-
-          this.userSockets.set(userId, socket.id);
-
-          // Add user to the pool and search for opponent
-          const match = await this.matchmakingService.joinPool(userId, userElo, deckId);
-
-          // Calculate position in queue (getPoolSize includes the just-added user)
-          const poolSize = this.matchmakingService.getPoolSize();
-          const position = poolSize;
-
-          // Get the current search range for this user
-          const searchRange = this.matchmakingService.getSearchRange(userId);
-
-          socket.emit(MATCHMAKING_JOINED, {
-            message: 'You are now in the queue',
-            position: position,
-            searchRange: searchRange,
-          });
-
-          // Broadcast the updated pool size to all connected clients
-          this.io.emit(MATCHMAKING_POOL_SIZE, {
-            size: poolSize,
-          });
-
-          // If a match was found
-          if (match) {
-            this.notifyMatch(match);
-          }
-        } catch (error) {
-          console.error('Error joining matchmaking pool:', error);
-          socket.emit('error', { message: 'Failed to join matchmaking pool' });
-        }
-      });
-
-      // User leaves the queue
-      socket.on(MATCHMAKING_LEAVE, async (data) => {
-        const { userId } = data;
-
-        await this.matchmakingService.leavePool(userId);
-        this.userSockets.delete(userId);
-
-        socket.emit(MATCHMAKING_LEFT, {
-          message: 'You have left the queue',
-        });
-
-        // Broadcast the updated pool size to all connected clients
-        this.io.emit(MATCHMAKING_POOL_SIZE, {
-          size: this.matchmakingService.getPoolSize(),
-        });
-      });
-
-      // User disconnects
-      socket.on('disconnect', async () => {
-        let foundUser = false;
-
-        for (const [userId, socketId] of this.userSockets.entries()) {
-          if (socketId === socket.id) {
-            await this.matchmakingService.leavePool(userId);
-            this.userSockets.delete(userId);
-            console.log(`User disconnected and removed from pool: ${userId}`);
-            foundUser = true;
-            break;
-          }
-        }
-
-        if (!foundUser) {
-          console.log(`Socket disconnected without active matchmaking entry: ${socket.id}`);
-        }
-      });
+      socket.on(MATCHMAKING_JOIN, (data) => this.handleJoin(socket, data));
+      socket.on(MATCHMAKING_LEAVE, () => this.handleLeave(socket));
+      socket.on('disconnect', () => this.cancelJoinRequestsFrom(socket));
     });
   }
 
-  private async notifyMatch(match: { player1: string; player2: string; gameId: string }) {
-    const socketId1 = this.userSockets.get(match.player1);
-    const socketId2 = this.userSockets.get(match.player2);
+  private async handleJoin(socket: Socket, data?: { userId?: unknown; deckId?: unknown }) {
+    const userId = data?.userId;
+    const deckId = data?.deckId;
+    if (typeof userId !== 'string' || typeof deckId !== 'string') {
+      socket.emit(MATCHMAKING_ERROR, { message: 'A user and a deck are required' });
+      return;
+    }
+
+    const joinRequest: JoinRequest = { userId, socketId: socket.id };
+    this.latestJoinRequests.set(userId, joinRequest);
+
+    try {
+      await this.matchmakingService.leavePool(userId);
+
+      const user = await this.userService.getUserById(userId);
+      const hasValidDeck = await this.userFactionDeckService.hasValidDeck(userId, deckId);
+      if (!hasValidDeck) {
+        this.rejectJoinRequest(joinRequest, {
+          message: 'This deck is not valid, complete it before playing',
+          code: 'NO_VALID_DECK',
+        });
+        return;
+      }
+
+      const player = await this.gameManager.initializePlayer(userId, deckId);
+      if (this.isCancelled(joinRequest)) return;
+
+      this.matchmakingService.joinPool(player, user.elo);
+      socket.emit(MATCHMAKING_JOINED, {
+        message: 'You are now in the queue',
+        position: this.matchmakingService.getPoolSize(),
+        searchRange: this.matchmakingService.getSearchRange(userId),
+      });
+
+      await this.matchmakingService.findMatch(userId);
+      this.broadcastPoolSize();
+    } catch (error) {
+      console.error('Error joining matchmaking pool:', error);
+      this.rejectJoinRequest(joinRequest, { message: 'Failed to join matchmaking pool' });
+    }
+  }
+
+  private async handleLeave(socket: Socket) {
+    await this.cancelJoinRequestsFrom(socket);
+    socket.emit(MATCHMAKING_LEFT, { message: 'You have left the queue' });
+    this.broadcastPoolSize();
+  }
+
+  private async cancelJoinRequestsFrom(socket: Socket) {
+    const joinRequests = [...this.latestJoinRequests.values()].filter(
+      ({ socketId }) => socketId === socket.id,
+    );
+    for (const { userId } of joinRequests) {
+      this.latestJoinRequests.delete(userId);
+      await this.matchmakingService.leavePool(userId);
+    }
+  }
+
+  private isCancelled(joinRequest: JoinRequest): boolean {
+    return this.latestJoinRequests.get(joinRequest.userId) !== joinRequest;
+  }
+
+  private rejectJoinRequest(joinRequest: JoinRequest, error: MatchmakingError) {
+    if (this.isCancelled(joinRequest)) return;
+
+    this.latestJoinRequests.delete(joinRequest.userId);
+    this.io.to(joinRequest.socketId).emit(MATCHMAKING_ERROR, error);
+  }
+
+  private broadcastPoolSize() {
+    this.io.emit(MATCHMAKING_POOL_SIZE, { size: this.matchmakingService.getPoolSize() });
+  }
+
+  private notifyFailure(userIds: string[]) {
+    for (const userId of userIds) {
+      const joinRequest = this.latestJoinRequests.get(userId);
+      if (joinRequest) {
+        this.rejectJoinRequest(joinRequest, {
+          message: 'The game could not be started, please try again',
+        });
+      }
+    }
+  }
+
+  private notifyMatch(match: Match) {
+    const socketId1 = this.latestJoinRequests.get(match.player1)?.socketId;
+    const socketId2 = this.latestJoinRequests.get(match.player2)?.socketId;
 
     if (socketId1) {
       this.io.to(socketId1).emit(MATCHMAKING_FOUND, {

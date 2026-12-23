@@ -65,8 +65,8 @@ export class UserFactionDeckService {
     return this.repository.deleteAllByUserId(userId);
   }
 
-  async hasValidDeck(userId: string): Promise<boolean> {
-    const decks = await this.repository.findAllByUserId(userId);
-    return decks.some((deck) => isValidDeck(deck));
+  async hasValidDeck(userId: string, factionId: string): Promise<boolean> {
+    const deck = await this.repository.findByUserIdAndFactionId(userId, factionId);
+    return deck !== null && isValidDeck(deck);
   }
 }

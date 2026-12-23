@@ -41,17 +41,14 @@ export class GameManager {
     return maybeGame;
   };
 
-  public async activateGame(game: DBGame): Promise<Game> {
+  public activateGame(game: DBGame, player1: Player, player2: Player): Game {
     if (!game._id) {
       throw new Error('Game must have an _id to be activated');
     }
 
-    const player1 = await this.initializePlayer(game.player1_id, game.player1_selected_deck_id);
-    const player2 = await this.initializePlayer(game.player2_id, game.player2_selected_deck_id);
-
     const gameObj = new Game(player1, player2);
 
-    this.activeGames.set(game._id?.toString() || '', {
+    this.activeGames.set(game._id.toString(), {
       metadata: game,
       game: gameObj,
     });
