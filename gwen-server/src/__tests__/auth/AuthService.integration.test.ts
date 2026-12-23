@@ -1,3 +1,4 @@
+import os from 'node:os';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import { AuthService } from '../../features/auth/services/AuthService';
@@ -27,7 +28,7 @@ describe('AuthService Integration Tests', () => {
     // Start in-memory MongoDB server
     mongoServer = await MongoMemoryServer.create();
     const mongoUri = mongoServer.getUri();
-    await mongoose.connect(mongoUri);
+    await mongoose.connect(mongoUri, { runtimeAdapters: { os } });
 
     // Initialize real services (not mocked)
     userRepository = new UserRepository();
