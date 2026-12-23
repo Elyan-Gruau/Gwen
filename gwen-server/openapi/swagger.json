@@ -803,6 +803,9 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Cannot end round"
+					},
 					"404": {
 						"description": "Game not found"
 					},

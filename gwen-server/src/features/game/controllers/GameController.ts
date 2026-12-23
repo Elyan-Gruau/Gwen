@@ -94,6 +94,7 @@ export class GameController extends Controller {
 
   @Post('{gameId}/end-round')
   @SuccessResponse('200', 'Round ended, results calculated')
+  @Response('400', 'Cannot end round')
   @Response('404', 'Game not found')
   @Response('500', 'Server error')
   public async endRound(@Path() gameId: string): Promise<DTOGameWithMetadata> {
@@ -103,12 +104,15 @@ export class GameController extends Controller {
       const game = gameWithMetadata.game;
 
       // Determine round result and advance game state
-      game.determineRoundResult();
+      game.endRound();
 
       return await this.toDTOGameWithMetadata(gameWithMetadata);
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
         return this.throwHttpError(`Game ${gameId} not found`, 404);
+      }
+      if (error instanceof Error) {
+        return this.throwHttpError(error.message, 400);
       }
       return this.throwHttpError('Failed to end round', 500);
     }
