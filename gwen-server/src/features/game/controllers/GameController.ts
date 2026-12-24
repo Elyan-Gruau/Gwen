@@ -15,7 +15,7 @@ import {
 import { GameService } from '../services/GameService.js';
 import { GameManager, GameWithMetadata } from '../services/GameManager.js';
 import { EloService } from '../services/EloService.js';
-import { UserRepository } from '../../auth/repository/UserRepository.js';
+import { getRepositories } from '../../../persistence/repositories.js';
 
 import type {
   DTOGame,
@@ -33,7 +33,6 @@ import type { AuthenticatedRequest } from '../../../config/authentication.js';
 import { GameMapper } from '../mappers/GameMapper';
 
 const gameService = new GameService();
-const userRepository = new UserRepository();
 
 @Route('games')
 @Tags('Games')
@@ -288,7 +287,9 @@ export class GameController extends Controller {
       const opponentIds = [
         ...new Set(content.map((g) => (g.player1_id === userId ? g.player2_id : g.player1_id))),
       ];
-      const opponentUsers = await Promise.all(opponentIds.map((id) => userRepository.findById(id)));
+      const opponentUsers = await Promise.all(
+        opponentIds.map((id) => getRepositories().users.findById(id)),
+      );
       const opponentMap: Record<string, string> = {};
       opponentIds.forEach((id, i) => {
         opponentMap[id] = opponentUsers[i]?.username ?? id;
@@ -344,8 +345,8 @@ export class GameController extends Controller {
     const player1Id = game.getPlayer1().getUserId();
     const player2Id = game.getPlayer2().getUserId();
 
-    const player1User = await userRepository.findById(player1Id);
-    const player2User = await userRepository.findById(player2Id);
+    const player1User = await getRepositories().users.findById(player1Id);
+    const player2User = await getRepositories().users.findById(player2Id);
 
     const usernames: Record<string, string> = {
       [player1Id]: player1User?.username || player1Id,
@@ -403,10 +404,10 @@ export class GameController extends Controller {
         const p2NewElo = EloService.getNewElo(p2CurrentElo, p2EloChange);
 
         if (player1User) {
-          await userRepository.updateElo(player1Id, p1NewElo);
+          await getRepositories().users.updateElo(player1Id, p1NewElo);
         }
         if (player2User) {
-          await userRepository.updateElo(player2Id, p2NewElo);
+          await getRepositories().users.updateElo(player2Id, p2NewElo);
         }
 
         // Save winner to database

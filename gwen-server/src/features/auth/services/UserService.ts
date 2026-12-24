@@ -1,4 +1,5 @@
-import { UserRepository } from '../repository/UserRepository.js';
+import { getRepositories } from '../../../persistence/repositories.js';
+import type { UserRepository } from '../repository/UserRepository.js';
 import type { DBUser } from '../model/DBUser.js';
 import { UserNotFoundException } from '../exceptions/UserNotFoundException.js';
 
@@ -11,7 +12,9 @@ export interface PaginatedResult<T> {
 }
 
 export class UserService {
-  constructor(private readonly userRepository: UserRepository) {}
+  private get userRepository(): UserRepository {
+    return getRepositories().users;
+  }
 
   async getUserById(id: string): Promise<DBUser> {
     const user = await this.userRepository.findById(id);

@@ -16,7 +16,6 @@ import { jwtService } from '../../../config/jwt.js';
 import { AuthService } from '../services/AuthService.js';
 import { UserService } from '../services/UserService.js';
 import { PasswordHasher } from '../services/PasswordHasher.js';
-import { UserRepository } from '../repository/UserRepository.js';
 import { InvalidCredentialException } from '../exceptions/InvalidCredentialException.js';
 import { UserNotFoundException } from '../exceptions/UserNotFoundException.js';
 import { IllegalUsernameException } from '../exceptions/IllegalUsernameException.js';
@@ -37,8 +36,7 @@ type RegisterRequest = {
   password: string;
 };
 
-const userRepository = new UserRepository();
-const userService = new UserService(userRepository);
+const userService = new UserService();
 const passwordHasher = new PasswordHasher();
 const authService = new AuthService(userService, passwordHasher, jwtService);
 

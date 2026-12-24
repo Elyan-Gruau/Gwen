@@ -7,16 +7,18 @@ const LOCAL_MONGODB_URI = 'mongodb://gwen_user:gwen_password@localhost:27017/gwe
 const ONE_DAY_IN_SECONDS = 24 * 60 * 60;
 
 export const readEnvironment = (variables: NodeJS.ProcessEnv) => {
+  const isProduction = variables.NODE_ENV === 'production';
   const jwtSecret = variables.JWT_SECRET || EXAMPLE_JWT_SECRET;
 
-  if (variables.NODE_ENV === 'production' && jwtSecret === EXAMPLE_JWT_SECRET) {
+  if (isProduction && jwtSecret === EXAMPLE_JWT_SECRET) {
     throw new Error('JWT_SECRET must be set to a private value in production');
   }
 
   return {
     port: variables.PORT || 3000,
     corsOrigin: variables.CORS_ORIGIN || 'http://localhost:5173',
-    mongoUri: variables.MONGODB_URI || LOCAL_MONGODB_URI,
+    mongoUri: variables.MONGODB_URI || (isProduction ? undefined : LOCAL_MONGODB_URI),
+    isDatabaseRequired: isProduction,
     jwtSecret,
     jwtExpirationSeconds: parseInt(variables.JWT_EXPIRATION ?? '', 10) || ONE_DAY_IN_SECONDS,
   };

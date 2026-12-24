@@ -105,9 +105,16 @@ cp .env.example .env
 | `NODE_ENV`        | `production` refuses the example `JWT_SECRET` and creates no test users  |
 | `JWT_SECRET`      | Signs the login tokens, keep it private                                  |
 | `JWT_EXPIRATION`  | Token lifetime in seconds                                                |
-| `MONGODB_URI`     | Database of the server started with `npm run dev`                        |
+| `MONGODB_URI`     | Database of the server, not used by Docker Compose                       |
 | `CORS_ORIGIN`     | URL of the client                                                        |
 | `VITE_SERVER_URL` | URL of the API, written into the client when it is built                 |
+
+### Without a database
+
+The game also runs without MongoDB. Accounts, decks and games are then kept in memory, and lost when the server stops.
+
+- In development, this happens when no database answers within 5 seconds.
+- In production, this happens when `MONGODB_URI` is not set. If it is set, the server stops when the database does not answer.
 
 ### Full Docker
 
