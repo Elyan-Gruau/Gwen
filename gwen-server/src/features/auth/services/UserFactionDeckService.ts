@@ -1,4 +1,5 @@
-import { UserFactionDeckRepository } from '../repository/UserFactionDeckRepository.js';
+import { getRepositories } from '../../../persistence/repositories.js';
+import type { UserFactionDeckRepository } from '../repository/UserFactionDeckRepository.js';
 import type { DBUserFactionDeck } from '../model/DBUserFactionDeck.js';
 
 const DECK_RULES = {
@@ -19,10 +20,8 @@ function isValidDeck(deck: DBUserFactionDeck): boolean {
 }
 
 export class UserFactionDeckService {
-  private readonly repository: UserFactionDeckRepository;
-
-  constructor() {
-    this.repository = new UserFactionDeckRepository();
+  private get repository(): UserFactionDeckRepository {
+    return getRepositories().decks;
   }
 
   async getUserFactionDeck(userId: string, factionId: string): Promise<DBUserFactionDeck | null> {

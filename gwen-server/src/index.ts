@@ -1,22 +1,21 @@
 import express, { type Request, type Response } from 'express';
 import cors from 'cors';
-import mongoose from 'mongoose';
 import swaggerUi from 'swagger-ui-express';
 import { createServer } from 'node:http';
 import { Server } from 'socket.io';
 import { specs } from './config/swagger.js';
 import { RegisterRoutes } from './generated/routes';
 import { UserService } from './features/auth/services/UserService.js';
-import { UserRepository } from './features/auth/repository/UserRepository.js';
 import { UserFactionDeckService } from './features/auth/services/UserFactionDeckService.js';
 import { GameService } from './features/game/services/GameService.js';
 import { authenticateSocket } from './config/authentication.js';
 import { environment } from './config/environment.js';
+import { connectDatabase } from './persistence/connectDatabase.js';
 import { initializeMatchmaking } from './features/matchmaking/utils/MatchmakingHelper.js';
 import { GameplayGateway } from './features/game/gateways/GameplayGateway.js';
 const app = express();
 const httpServer = createServer(app);
-const { corsOrigin, mongoUri, port } = environment;
+const { corsOrigin, port } = environment;
 const io = new Server(httpServer, {
   cors: {
     origin: corsOrigin,
@@ -51,17 +50,13 @@ RegisterRoutes(app);
 app.locals.io = io;
 io.use(authenticateSocket);
 
-// Initialize MongoDB and start server
+// Initialize the database and start server
 async function startServer() {
   try {
-    console.log('Connecting to database');
-    await mongoose.connect(mongoUri);
-    const { host, name } = mongoose.connection;
-    console.log(`MongoDB connected successfully to ${host}/${name}`);
+    await connectDatabase(environment);
 
     // Initialize services
-    const userRepository = new UserRepository();
-    const userService = new UserService(userRepository);
+    const userService = new UserService();
     const userFactionDeckService = new UserFactionDeckService();
     const gameService = new GameService();
 

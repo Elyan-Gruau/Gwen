@@ -5,7 +5,6 @@ import { AuthService } from '../../features/auth/services/AuthService';
 import { UserService } from '../../features/auth/services/UserService';
 import { PasswordHasher } from '../../features/auth/services/PasswordHasher';
 import { JwtService } from '../../features/auth/services/JwtService';
-import { UserRepository } from '../../features/auth/repository/UserRepository';
 import { UserNotFoundException } from '../../features/auth/exceptions/UserNotFoundException';
 import { IllegalUsernameException } from '../../features/auth/exceptions/IllegalUsernameException';
 import { IllegalEmailException } from '../../features/auth/exceptions/IllegalEmailException';
@@ -19,7 +18,6 @@ describe('AuthService Integration Tests', () => {
   let userService: UserService;
   let passwordHasher: PasswordHasher;
   let jwtService: JwtService;
-  let userRepository: UserRepository;
 
   const jwtSecret = 'test-secret-key';
   const oneHourInSeconds = 3600;
@@ -31,8 +29,7 @@ describe('AuthService Integration Tests', () => {
     await mongoose.connect(mongoUri, { runtimeAdapters: { os } });
 
     // Initialize real services (not mocked)
-    userRepository = new UserRepository();
-    userService = new UserService(userRepository);
+    userService = new UserService();
     passwordHasher = new PasswordHasher();
     jwtService = new JwtService(jwtSecret, oneHourInSeconds);
     authService = new AuthService(userService, passwordHasher, jwtService);

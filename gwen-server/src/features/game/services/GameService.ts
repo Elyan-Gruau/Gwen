@@ -1,11 +1,10 @@
-import { GameRepository } from '../repository/GameRepository.js';
+import { getRepositories } from '../../../persistence/repositories.js';
+import type { GameRepository } from '../repository/GameRepository.js';
 import type { DBGame } from '../model/DBGame.js';
 
 export class GameService {
-  private gameRepository: GameRepository;
-
-  constructor() {
-    this.gameRepository = new GameRepository();
+  private get gameRepository(): GameRepository {
+    return getRepositories().games;
   }
 
   public async createGame(

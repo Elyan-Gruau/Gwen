@@ -14,7 +14,6 @@ import {
 } from 'tsoa';
 import { UserFactionDeckService } from '../services/UserFactionDeckService.js';
 import { UserService } from '../services/UserService.js';
-import { UserRepository } from '../repository/UserRepository.js';
 import { UserNotFoundException } from '../exceptions/UserNotFoundException.js';
 import type {
   DTOUpdateUserFactionDeckRequest,
@@ -23,8 +22,7 @@ import type {
 import type { DBUserFactionDeck } from '../model/DBUserFactionDeck.js';
 
 const userFactionDeckService = new UserFactionDeckService();
-const userRepository = new UserRepository();
-const userService = new UserService(userRepository);
+const userService = new UserService();
 
 @Route('user')
 @Tags('User Faction Decks')

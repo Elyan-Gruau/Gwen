@@ -14,6 +14,18 @@ describe('Environment', () => {
     expect(jwtSecret).toBe('private');
   });
 
+  it('should require the database configured in production', () => {
+    const production = { NODE_ENV: 'production', JWT_SECRET: 'private' };
+
+    expect(readEnvironment(production).mongoUri).toBeUndefined();
+    expect(
+      readEnvironment({ ...production, MONGODB_URI: 'mongodb://database/gwen' }),
+    ).toMatchObject({
+      mongoUri: 'mongodb://database/gwen',
+      isDatabaseRequired: true,
+    });
+  });
+
   it('should run without any configuration in development', () => {
     expect(readEnvironment({})).toMatchObject({
       port: 3000,
