@@ -9,10 +9,8 @@ import {
   MATCHMAKING_POOL_SIZE,
 } from 'gwen-common';
 import { getGameURL } from '../../utils/URLProvider';
-import { API_BASE_URL } from '../../constants/api';
+import { SOCKET_BASE_URL } from '../../constants/api';
 import { getAuthToken } from './AuthAPI';
-
-const SOCKET_BASE_URL = import.meta.env.VITE_SOCKET_URL || API_BASE_URL.replace(/\/api\/?$/, '');
 
 export type UseMatchmakingResult = {
   isSearching: boolean;

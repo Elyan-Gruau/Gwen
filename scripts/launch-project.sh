@@ -20,6 +20,13 @@ fi
 
 echo "🚀 Launching the project..."
 
+if [ ! -f .env ]; then
+  echo "🔑 Creating .env with a private JWT secret..."
+  JWT_SECRET=$(node -p "require('crypto').randomBytes(32).toString('hex')")
+  sed "s/^JWT_SECRET=.*/JWT_SECRET=$JWT_SECRET/" .env.example > .env
+  echo "✓ .env created"
+fi
+
 # Installing dependencies, showing only errors
 echo "📦 Installing dependencies..."
 if ! npm install --loglevel=error; then

@@ -90,6 +90,25 @@ This repository is a monorepo using npm workspaces.
 
 ## Run locally
 
+### Configuration
+
+The server, the client and Docker Compose all read the `.env` file at the root of the repository.
+
+```bash
+cp .env.example .env
+```
+
+`launch-project.sh` creates it for you if it is missing, with a random `JWT_SECRET`.
+
+| Variable          | Role                                                                     |
+| ----------------- | ------------------------------------------------------------------------ |
+| `NODE_ENV`        | `production` refuses the example `JWT_SECRET` and creates no test users  |
+| `JWT_SECRET`      | Signs the login tokens, keep it private                                  |
+| `JWT_EXPIRATION`  | Token lifetime in seconds                                                |
+| `MONGODB_URI`     | Database of the server started with `npm run dev`                        |
+| `CORS_ORIGIN`     | URL of the client                                                        |
+| `VITE_SERVER_URL` | URL of the API, written into the client when it is built                 |
+
 ### Full Docker
 
 ```bash

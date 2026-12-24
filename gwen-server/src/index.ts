@@ -11,21 +11,18 @@ import { UserRepository } from './features/auth/repository/UserRepository.js';
 import { UserFactionDeckService } from './features/auth/services/UserFactionDeckService.js';
 import { GameService } from './features/game/services/GameService.js';
 import { authenticateSocket } from './config/authentication.js';
+import { environment } from './config/environment.js';
 import { initializeMatchmaking } from './features/matchmaking/utils/MatchmakingHelper.js';
 import { GameplayGateway } from './features/game/gateways/GameplayGateway.js';
 const app = express();
 const httpServer = createServer(app);
-const corsOrigin = process.env.CORS_ORIGIN || 'http://localhost:5173';
+const { corsOrigin, mongoUri, port } = environment;
 const io = new Server(httpServer, {
   cors: {
     origin: corsOrigin,
     credentials: true,
   },
 });
-const PORT = process.env.PORT || 3000;
-const MONGODB_URI =
-  process.env.MONGODB_URI ||
-  'mongodb://gwen_user:gwen_password@localhost:27017/gwen?authSource=admin';
 
 // CORS Configuration
 const corsOptions = {
@@ -57,9 +54,10 @@ io.use(authenticateSocket);
 // Initialize MongoDB and start server
 async function startServer() {
   try {
-    console.log('Connecting to database @ ', MONGODB_URI);
-    await mongoose.connect(MONGODB_URI);
-    console.log('MongoDB connected successfully');
+    console.log('Connecting to database');
+    await mongoose.connect(mongoUri);
+    const { host, name } = mongoose.connection;
+    console.log(`MongoDB connected successfully to ${host}/${name}`);
 
     // Initialize services
     const userRepository = new UserRepository();
@@ -73,8 +71,8 @@ async function startServer() {
     // Initialize gameplay system
     new GameplayGateway(io);
 
-    httpServer.listen(PORT, () => {
-      console.log(`Server started on port ${PORT}`);
+    httpServer.listen(port, () => {
+      console.log(`Server started on port ${port}`);
       console.log(`CORS origin: ${corsOrigin}`);
     });
   } catch (error) {
