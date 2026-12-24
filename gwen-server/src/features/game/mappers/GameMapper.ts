@@ -2,32 +2,19 @@ import type { Game } from 'gwen-common';
 
 import { PlayerMapper } from './PlayerMapper';
 import { PlayerRowMapper } from './PlayerRowMapper';
-import { DTOGameEndResult, DTOGameWithMetadata, DTORoundEndResult } from '../dtos/DTOGame';
+import type { DTOGameWithMetadata } from '../dtos/DTOGame';
 
 export class GameMapper {
-  static async toDTOWithMetadata(
-    gameWithMetadata: any,
-    usernames: Record<string, string>,
-    metadata: any,
-    lastRoundResult?: DTORoundEndResult,
-    gameEndResult?: DTOGameEndResult,
-  ): Promise<DTOGameWithMetadata> {
-    const game = gameWithMetadata.game;
+  static toDTO(game: Game, viewerId: string): DTOGameWithMetadata['game'] {
     return {
-      metadata,
-      game: {
-        phase: game.getPhase(),
-        currentRound: game.getCurrentRound(),
-        currentPlayerTurnUserId: game.getCurrentPlayerTurnUserId(),
-        turnStartedAt: game.getTurnStartedAt()?.toISOString() ?? null,
-        player1: PlayerMapper.toDTO(game.getPlayer1()),
-        player2: PlayerMapper.toDTO(game.getPlayer2()),
-        player1Rows: PlayerRowMapper.toDTO(game.getPlayer1Rows()),
-        player2Rows: PlayerRowMapper.toDTO(game.getPlayer2Rows()),
-        lastRoundResult: lastRoundResult || null,
-        gameEndResult: gameEndResult || null,
-      },
-      usernames,
+      phase: game.getPhase(),
+      currentRound: game.getCurrentRound(),
+      currentPlayerTurnUserId: game.getCurrentPlayerTurnUserId(),
+      turnStartedAt: game.getTurnStartedAt()?.toISOString() ?? null,
+      player1: PlayerMapper.toDTO(game.getPlayer1(), viewerId),
+      player2: PlayerMapper.toDTO(game.getPlayer2(), viewerId),
+      player1Rows: PlayerRowMapper.toDTO(game.getPlayer1Rows()),
+      player2Rows: PlayerRowMapper.toDTO(game.getPlayer2Rows()),
     };
   }
 }

@@ -68,27 +68,14 @@ export type DTOGameWithMetadata = {
   usernames: Record<string, string>;
 };
 
-export type DTOFinishGameRequest = {
-  winnerId: string;
-};
-
 // Game action requests
 export type DTOPlaceCardRequest = {
-  playerId: string;
   cardId: string;
   rowType: 'MELEE' | 'RANGED' | 'SIEGE';
 };
 
-export type DTOPassTurnRequest = {
-  playerId: string;
-};
-
 export type DTOCoinFlipRequest = {
   gameId: string;
-};
-
-export type DTOSurrenderRequest = {
-  playerId: string;
 };
 
 export type DTORematchRequest = {

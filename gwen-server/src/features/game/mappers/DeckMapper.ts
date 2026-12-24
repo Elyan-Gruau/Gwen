@@ -1,12 +1,16 @@
-import type { Deck } from 'gwen-common/dist/model/Deck';
+import type { Deck, PlayableCard } from 'gwen-common';
 import type { DTODeck, DTOPlayableCard } from '../dtos/DTODeck';
 
 export abstract class DeckMapper {
-  static toDTO(deck: Deck): DTODeck {
-    const serialize = (cards: any[]): DTOPlayableCard[] => cards.map((c) => ({ id: c.getId() }));
+  static toDTO(deck: Deck, isViewedByOwner: boolean): DTODeck {
+    const serialize = (cards: PlayableCard[]): DTOPlayableCard[] =>
+      cards.map((card) => ({ id: card.getId() }));
+    const serializeForOwner = (cards: PlayableCard[]) => (isViewedByOwner ? serialize(cards) : []);
     return {
-      drawPile: serialize(deck.getDrawPile()),
-      hand: serialize(deck.getHand()),
+      drawPile: serializeForOwner(deck.getDrawPile()),
+      drawPileCount: deck.getDrawPile().length,
+      hand: serializeForOwner(deck.getHand()),
+      handCount: deck.getHand().length,
       discardPile: serialize(deck.getDiscarded()),
       leader: { id: deck.getLeader().getId() },
       factionId: deck.getFactionId(),

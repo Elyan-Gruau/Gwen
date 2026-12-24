@@ -8,6 +8,7 @@ import ScoreBadge from '../score-badge/ScoreBadge';
 export type GameLeftPanelProps = {
   player: Player;
   playerRows: PlayerRows;
+  handCount: number;
   isOpponent?: boolean;
   isActiveTurn?: boolean;
   hasPlayerPassed?: boolean;
@@ -16,6 +17,7 @@ export type GameLeftPanelProps = {
 const GameLeftPanel = ({
   player,
   playerRows,
+  handCount,
   isOpponent = false,
   isActiveTurn = false,
   hasPlayerPassed = false,
@@ -31,7 +33,7 @@ const GameLeftPanel = ({
         </div>
         <div className={styles.rightSection}>
           <div className={styles.infoStack}>
-            <div className={styles.handCount}>{player.getDeck().getHand().length}</div>
+            <div className={styles.handCount}>{handCount}</div>
             <Gems activeCount={player.getGems()} />
           </div>
           <div className={styles.username}>{user?.username ?? 'Unknown User'}</div>

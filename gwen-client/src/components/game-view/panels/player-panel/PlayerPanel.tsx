@@ -8,8 +8,10 @@ import GameLeftPanel from '../../ game-left-panel/GameLeftPanel';
 export type PlayerPanelProps = {
   topPlayer: Player;
   topPlayerRows: PlayerRows;
+  topHandCount: number;
   bottomPlayer: Player;
   bottomPlayerRows: PlayerRows;
+  bottomHandCount: number;
   onPass: () => void;
   onResign: () => void;
   passDisabled?: boolean;
@@ -26,8 +28,10 @@ export type PlayerPanelProps = {
 const PlayerPanel = ({
   topPlayer,
   topPlayerRows,
+  topHandCount,
   bottomPlayer,
   bottomPlayerRows,
+  bottomHandCount,
   onPass,
   onResign,
   passDisabled = false,
@@ -46,6 +50,7 @@ const PlayerPanel = ({
         <GameLeftPanel
           player={topPlayer}
           playerRows={topPlayerRows}
+          handCount={topHandCount}
           isOpponent={topIsOpponent}
           isActiveTurn={topIsActiveTurn}
           hasPlayerPassed={topHasPassed}
@@ -70,6 +75,7 @@ const PlayerPanel = ({
         <GameLeftPanel
           player={bottomPlayer}
           playerRows={bottomPlayerRows}
+          handCount={bottomHandCount}
           isOpponent={bottomIsOpponent}
           isActiveTurn={bottomIsActiveTurn}
           hasPlayerPassed={bottomHasPassed}
