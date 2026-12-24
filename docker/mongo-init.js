@@ -50,36 +50,37 @@ if (!collections.includes('matchmaking_pool')) {
 
 console.log('MongoDB initialization completed successfully');
 
-// Create test users for development
-console.log('\n--- Creating test users ---');
+const createTestUsers = () => {
+  // Hash of "mySecurePassword123!"
+  const password = '$2b$12$F6ULjPFB1A4tRRScqIsWdu1bhTCd1D9Ikb0UvTBoF.CL8wEFyE7xm';
 
-// Generate bcrypt hashed password for "mySecurePassword123!" (strength factor 12)
-// Hash: $2b$12$F6ULjPFB1A4tRRScqIsWdu1bhTCd1D9Ikb0UvTBoF.CL8wEFyE7xm
-const hashedPassword = '$2b$12$F6ULjPFB1A4tRRScqIsWdu1bhTCd1D9Ikb0UvTBoF.CL8wEFyE7xm';
+  const testUsers = [
+    {
+      username: 'elyan_dev',
+      email: 'elyan@dev.local',
+      password,
+      bio: 'Development account for Elyan',
+      elo: 1200,
+    },
+    {
+      username: 'adrien_dev',
+      email: 'adrien@dev.local',
+      password,
+      bio: 'Development account for Adrien',
+      elo: 1200,
+    },
+  ];
 
-const testUsers = [
-  {
-    username: 'elyan_dev',
-    email: 'elyan@dev.local',
-    password: hashedPassword,
-    bio: 'Development account for Elyan',
-    elo: 1200,
-  },
-  {
-    username: 'adrien_dev',
-    email: 'adrien@dev.local',
-    password: hashedPassword,
-    bio: 'Development account for Adrien',
-    elo: 1200,
-  },
-];
+  testUsers.forEach((user) => {
+    if (db.users.findOne({ username: user.username })) {
+      console.log(`User '${user.username}' already exists`);
+    } else {
+      db.users.insertOne(user);
+      console.log(`User '${user.username}' created successfully`);
+    }
+  });
+};
 
-testUsers.forEach((user) => {
-  const existingUser = db.users.findOne({ username: user.username });
-  if (existingUser) {
-    console.log(`User '${user.username}' already exists`);
-  } else {
-    db.users.insertOne(user);
-    console.log(`User '${user.username}' created successfully (password: password)`);
-  }
-});
+if (process.env.NODE_ENV === 'development') {
+  createTestUsers();
+}
