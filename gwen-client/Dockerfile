@@ -12,6 +12,9 @@ COPY gwen-generated-api ./gwen-generated-api
 # Install dependencies
 RUN npm ci
 
+ARG VITE_SERVER_URL
+ENV VITE_SERVER_URL=$VITE_SERVER_URL
+
 # Build gwen-common first, then gwen-client
 RUN npm run build --workspace=gwen-common
 RUN npm run build --workspace=gwen-client

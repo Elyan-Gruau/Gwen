@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { io, type Socket } from 'socket.io-client';
-import { API_BASE_URL } from '../constants/api';
+import { SOCKET_BASE_URL } from '../constants/api';
 import { getAuthToken } from '../hooks/apis/AuthAPI';
 import { useAuthContext } from './AuthContext';
 import type { PlayCardResponse } from 'gwen-common';
@@ -26,8 +26,7 @@ export const GameplaySocketProvider: React.FC<{ children: React.ReactNode }> = (
   useEffect(() => {
     if (!userId) return;
 
-    const wsBaseUrl = API_BASE_URL.replace(/\/api$/, '');
-    const userSocket = io(wsBaseUrl, {
+    const userSocket = io(SOCKET_BASE_URL, {
       auth: (sendCredentials) => sendCredentials({ token: getAuthToken() }),
       transports: ['websocket'],
       reconnection: true,
