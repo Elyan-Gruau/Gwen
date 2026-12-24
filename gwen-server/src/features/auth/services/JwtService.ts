@@ -13,7 +13,7 @@ interface JwtPayload {
 export class JwtService {
   constructor(
     private readonly secret: string,
-    private readonly expiration: number, // in milliseconds
+    private readonly expirationSeconds: number,
   ) {}
 
   /**
@@ -30,7 +30,7 @@ export class JwtService {
 
     return jwt.sign(payload, this.secret, {
       subject: user.username,
-      expiresIn: this.expiration,
+      expiresIn: this.expirationSeconds,
     });
   }
 

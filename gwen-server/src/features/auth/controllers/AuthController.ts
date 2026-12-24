@@ -11,11 +11,11 @@ import {
   SuccessResponse,
   Tags,
 } from 'tsoa';
-import type { Request as ExpressRequest } from 'express';
+import type { AuthenticatedRequest } from '../../../config/authentication.js';
+import { jwtService } from '../../../config/jwt.js';
 import { AuthService } from '../services/AuthService.js';
 import { UserService } from '../services/UserService.js';
 import { PasswordHasher } from '../services/PasswordHasher.js';
-import { JwtService } from '../services/JwtService.js';
 import { UserRepository } from '../repository/UserRepository.js';
 import { InvalidCredentialException } from '../exceptions/InvalidCredentialException.js';
 import { UserNotFoundException } from '../exceptions/UserNotFoundException.js';
@@ -23,7 +23,8 @@ import { IllegalUsernameException } from '../exceptions/IllegalUsernameException
 import { IllegalEmailException } from '../exceptions/IllegalEmailException.js';
 import { DuplicateUsernameException } from '../exceptions/DuplicateUsernameException.js';
 import { DuplicateEmailException } from '../exceptions/DuplicateEmailException.js';
-import type { DTOLoginResponse, DTOUser } from '../dtos/DTOLoginResponse.js';
+import type { DBUser } from '../model/DBUser.js';
+import type { DTOLoginResponse, DTOPublicUser, DTOUser } from '../dtos/DTOLoginResponse.js';
 
 type LoginRequest = {
   username: string;
@@ -36,13 +37,10 @@ type RegisterRequest = {
   password: string;
 };
 
-const jwtSecret = process.env.JWT_SECRET || 'your-secret-key';
-const jwtExpiration = parseInt(process.env.JWT_EXPIRATION || '3600000', 10);
 const userRepository = new UserRepository();
 const userService = new UserService(userRepository);
 const passwordHasher = new PasswordHasher();
-const jwtService = new JwtService(jwtSecret, jwtExpiration);
-const authService = new AuthService(userService, passwordHasher, jwtService, jwtExpiration);
+const authService = new AuthService(userService, passwordHasher, jwtService);
 
 @Route('auth')
 @Tags('Auth')
@@ -86,31 +84,11 @@ export class AuthController extends Controller {
   @Security('jwt')
   @SuccessResponse('200', 'Current user fetched')
   @Response('401', 'Unauthorized')
-  public async getCurrentUser(@Request() request: ExpressRequest): Promise<DTOUser> {
+  public async getCurrentUser(@Request() request: AuthenticatedRequest): Promise<DTOUser> {
     try {
-      const authHeader = request.headers['authorization'];
-      if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return this.throwHttpError('Missing or invalid Authorization header', 401);
-      }
+      const user = await userService.getUserById(request.user.userId);
 
-      const token = authHeader.substring('Bearer '.length);
-      const userId = jwtService.extractUserId(token);
-
-      if (!userId) {
-        return this.throwHttpError('Invalid token payload', 401);
-      }
-
-      const user = await userService.getUserById(userId);
-
-      return {
-        id: user._id?.toString() || '',
-        username: user.username,
-        email: user.email,
-        bio: user.bio || '',
-        profilePictureUrl: user.profilePictureUrl,
-        elo: user.elo || 1200,
-        favorite_deck: user.favorite_deck || null,
-      };
+      return { ...this.toPublicDto(user), email: user.email };
     } catch (error) {
       if (error instanceof UserNotFoundException) {
         return this.throwHttpError('User not found', 404);
@@ -121,21 +99,13 @@ export class AuthController extends Controller {
   }
 
   @Get('users/{userId}')
+  @Security('jwt')
   @SuccessResponse('200', 'User found')
+  @Response('401', 'Unauthorized')
   @Response('404', 'User not found')
-  public async getUser(@Path() userId: string): Promise<DTOUser> {
+  public async getUser(@Path() userId: string): Promise<DTOPublicUser> {
     try {
-      const user = await userService.getUserById(userId);
-
-      return {
-        id: user._id?.toString() || '',
-        username: user.username,
-        email: user.email,
-        bio: user.bio || '',
-        profilePictureUrl: user.profilePictureUrl,
-        elo: user.elo || 1200,
-        favorite_deck: user.favorite_deck || null,
-      };
+      return this.toPublicDto(await userService.getUserById(userId));
     } catch (error) {
       if (error instanceof UserNotFoundException) {
         return this.throwHttpError('User not found', 404);
@@ -143,6 +113,17 @@ export class AuthController extends Controller {
 
       return this.throwHttpError('Unexpected error while fetching user', 500);
     }
+  }
+
+  private toPublicDto(user: DBUser): DTOPublicUser {
+    return {
+      id: user._id?.toString() || '',
+      username: user.username,
+      bio: user.bio || '',
+      profilePictureUrl: user.profilePictureUrl,
+      elo: user.elo || 1200,
+      favorite_deck: user.favorite_deck || null,
+    };
   }
 
   private throwHttpError(message: string, status: number): never {

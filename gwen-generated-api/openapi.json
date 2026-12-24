@@ -104,11 +104,19 @@
 						},
 						"type": "array"
 					},
+					"drawPileCount": {
+						"type": "number",
+						"format": "double"
+					},
 					"hand": {
 						"items": {
 							"$ref": "#/components/schemas/DTOPlayableCard"
 						},
 						"type": "array"
+					},
+					"handCount": {
+						"type": "number",
+						"format": "double"
 					},
 					"discardPile": {
 						"items": {
@@ -125,7 +133,9 @@
 				},
 				"required": [
 					"drawPile",
+					"drawPileCount",
 					"hand",
+					"handCount",
 					"discardPile",
 					"leader",
 					"factionId"
@@ -405,48 +415,11 @@
 					},
 					"cardId": {
 						"type": "string"
-					},
-					"playerId": {
-						"type": "string"
 					}
 				},
 				"required": [
 					"rowType",
-					"cardId",
-					"playerId"
-				],
-				"type": "object"
-			},
-			"DTOPassTurnRequest": {
-				"properties": {
-					"playerId": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"playerId"
-				],
-				"type": "object"
-			},
-			"DTOSurrenderRequest": {
-				"properties": {
-					"playerId": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"playerId"
-				],
-				"type": "object"
-			},
-			"DTOFinishGameRequest": {
-				"properties": {
-					"winnerId": {
-						"type": "string"
-					}
-				},
-				"required": [
-					"winnerId"
+					"cardId"
 				],
 				"type": "object"
 			},
@@ -592,9 +565,6 @@
 					"username": {
 						"type": "string"
 					},
-					"email": {
-						"type": "string"
-					},
 					"bio": {
 						"type": "string"
 					},
@@ -609,14 +579,17 @@
 					"favorite_deck": {
 						"type": "string",
 						"nullable": true
+					},
+					"email": {
+						"type": "string"
 					}
 				},
 				"required": [
 					"id",
 					"username",
-					"email",
 					"bio",
-					"elo"
+					"elo",
+					"email"
 				],
 				"type": "object",
 				"additionalProperties": false
@@ -670,6 +643,39 @@
 					"username"
 				],
 				"type": "object"
+			},
+			"DTOPublicUser": {
+				"properties": {
+					"id": {
+						"type": "string"
+					},
+					"username": {
+						"type": "string"
+					},
+					"bio": {
+						"type": "string"
+					},
+					"profilePictureUrl": {
+						"type": "string",
+						"nullable": true
+					},
+					"elo": {
+						"type": "number",
+						"format": "double"
+					},
+					"favorite_deck": {
+						"type": "string",
+						"nullable": true
+					}
+				},
+				"required": [
+					"id",
+					"username",
+					"bio",
+					"elo"
+				],
+				"type": "object",
+				"additionalProperties": false
 			}
 		},
 		"securitySchemes": {}
@@ -729,6 +735,9 @@
 							}
 						}
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
 					"404": {
 						"description": "Active game not found"
 					},
@@ -739,7 +748,11 @@
 				"tags": [
 					"Games"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -766,6 +779,9 @@
 							}
 						}
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
 					"404": {
 						"description": "Game not found"
 					},
@@ -776,7 +792,11 @@
 				"tags": [
 					"Games"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -806,6 +826,9 @@
 					"400": {
 						"description": "Cannot end round"
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
 					"404": {
 						"description": "Game not found"
 					},
@@ -816,7 +839,11 @@
 				"tags": [
 					"Games"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -846,6 +873,9 @@
 					"400": {
 						"description": "Cannot start round"
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
 					"404": {
 						"description": "Game not found"
 					},
@@ -856,7 +886,11 @@
 				"tags": [
 					"Games"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -886,6 +920,9 @@
 					"400": {
 						"description": "Invalid placement"
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
 					"404": {
 						"description": "Game not found"
 					},
@@ -896,7 +933,11 @@
 				"tags": [
 					"Games"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -936,6 +977,9 @@
 					"400": {
 						"description": "Cannot pass turn"
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
 					"404": {
 						"description": "Game not found"
 					},
@@ -946,7 +990,11 @@
 				"tags": [
 					"Games"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -956,17 +1004,7 @@
 							"type": "string"
 						}
 					}
-				],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/DTOPassTurnRequest"
-							}
-						}
-					}
-				}
+				]
 			}
 		},
 		"/games/{gameId}/resign": {
@@ -984,7 +1022,10 @@
 						}
 					},
 					"400": {
-						"description": "Missing playerId"
+						"description": "Cannot resign"
+					},
+					"401": {
+						"description": "Unauthorized"
 					},
 					"404": {
 						"description": "Game not found"
@@ -996,7 +1037,11 @@
 				"tags": [
 					"Games"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -1006,67 +1051,7 @@
 							"type": "string"
 						}
 					}
-				],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/DTOSurrenderRequest"
-							}
-						}
-					}
-				}
-			}
-		},
-		"/games/{gameId}/finish": {
-			"post": {
-				"operationId": "FinishGame",
-				"responses": {
-					"200": {
-						"description": "Game finished successfully",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/DTOGame"
-								}
-							}
-						}
-					},
-					"400": {
-						"description": "Missing winnerId"
-					},
-					"404": {
-						"description": "Game not found"
-					},
-					"500": {
-						"description": "Server error"
-					}
-				},
-				"tags": [
-					"Games"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "gameId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				],
-				"requestBody": {
-					"required": true,
-					"content": {
-						"application/json": {
-							"schema": {
-								"$ref": "#/components/schemas/DTOFinishGameRequest"
-							}
-						}
-					}
-				}
+				]
 			}
 		},
 		"/games/history/{userId}": {
@@ -1083,6 +1068,9 @@
 							}
 						}
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
 					"500": {
 						"description": "Server error"
 					}
@@ -1090,7 +1078,11 @@
 				"tags": [
 					"Games"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -1121,43 +1113,6 @@
 				]
 			}
 		},
-		"/games/{gameId}/abandon": {
-			"post": {
-				"operationId": "AbandonGame",
-				"responses": {
-					"200": {
-						"description": "Game abandoned successfully",
-						"content": {
-							"application/json": {
-								"schema": {
-									"$ref": "#/components/schemas/DTOGame"
-								}
-							}
-						}
-					},
-					"404": {
-						"description": "Game not found"
-					},
-					"500": {
-						"description": "Server error"
-					}
-				},
-				"tags": [
-					"Games"
-				],
-				"security": [],
-				"parameters": [
-					{
-						"in": "path",
-						"name": "gameId",
-						"required": true,
-						"schema": {
-							"type": "string"
-						}
-					}
-				]
-			}
-		},
 		"/user/{userId}/decks": {
 			"get": {
 				"operationId": "GetUserFactionDecks",
@@ -1175,6 +1130,12 @@
 							}
 						}
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
+					"403": {
+						"description": "Not the owner of the account"
+					},
 					"500": {
 						"description": "Server error"
 					}
@@ -1182,7 +1143,13 @@
 				"tags": [
 					"User Faction Decks"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": [
+							"account-owner"
+						]
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -1209,6 +1176,12 @@
 							}
 						}
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
+					"403": {
+						"description": "Not the owner of the account"
+					},
 					"500": {
 						"description": "Server error"
 					}
@@ -1216,7 +1189,13 @@
 				"tags": [
 					"User Faction Decks"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": [
+							"account-owner"
+						]
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -1249,6 +1228,12 @@
 							}
 						}
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
+					"403": {
+						"description": "Not the owner of the account"
+					},
 					"500": {
 						"description": "Server error"
 					}
@@ -1256,7 +1241,13 @@
 				"tags": [
 					"User Faction Decks"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": [
+							"account-owner"
+						]
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -1292,6 +1283,12 @@
 					"204": {
 						"description": "Faction deck deleted"
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
+					"403": {
+						"description": "Not the owner of the account"
+					},
 					"404": {
 						"description": "Deck not found"
 					},
@@ -1302,7 +1299,13 @@
 				"tags": [
 					"User Faction Decks"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": [
+							"account-owner"
+						]
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -1343,6 +1346,12 @@
 							}
 						}
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
+					"403": {
+						"description": "Not the owner of the account"
+					},
 					"404": {
 						"description": "User not found"
 					},
@@ -1353,7 +1362,13 @@
 				"tags": [
 					"User Faction Decks"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": [
+							"account-owner"
+						]
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -1403,6 +1418,12 @@
 							}
 						}
 					},
+					"401": {
+						"description": "Unauthorized"
+					},
+					"403": {
+						"description": "Not the owner of the account"
+					},
 					"404": {
 						"description": "User not found"
 					},
@@ -1413,7 +1434,13 @@
 				"tags": [
 					"User Faction Decks"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": [
+							"account-owner"
+						]
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",
@@ -1537,10 +1564,13 @@
 						"content": {
 							"application/json": {
 								"schema": {
-									"$ref": "#/components/schemas/DTOUser"
+									"$ref": "#/components/schemas/DTOPublicUser"
 								}
 							}
 						}
+					},
+					"401": {
+						"description": "Unauthorized"
 					},
 					"404": {
 						"description": "User not found"
@@ -1549,7 +1579,11 @@
 				"tags": [
 					"Auth"
 				],
-				"security": [],
+				"security": [
+					{
+						"jwt": []
+					}
+				],
 				"parameters": [
 					{
 						"in": "path",

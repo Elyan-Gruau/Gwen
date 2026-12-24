@@ -34,7 +34,7 @@ POSTGRES_DB=gwendb
 
 # JWT
 JWT_SECRET=your-secret-key-change-in-production
-JWT_EXPIRATION=3600000
+JWT_EXPIRATION=86400 # seconds
 
 # MongoDB
 MONGODB_URI=mongodb://localhost:27017/gwen
@@ -83,6 +83,8 @@ The API conforms to the OpenAPI 3.0.0 specification. The spec is available at:
 - `POST /api/auth/register` - Register a new user
 
 #### User Faction Decks
+
+These endpoints need the token of the `userId` account, sent as `Authorization: Bearer <token>`.
 
 - `GET /api/user/{userId}/decks` - Get all faction decks for a user
 - `GET /api/user/{userId}/decks/{factionId}` - Get a specific deck

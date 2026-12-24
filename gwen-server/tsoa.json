@@ -20,6 +20,6 @@
     "routesDir": "src/generated",
     "basePath": "/api",
     "middleware": "express",
-    "authenticationModule": "src/index.ts"
+    "authenticationModule": "src/config/authentication.ts"
   }
 }

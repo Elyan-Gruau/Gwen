@@ -12,7 +12,7 @@ import { GameController } from './../features/game/controllers/GameController';
 import { UserFactionDeckController } from './../features/auth/controllers/UserFactionDeckController';
 // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 import { AuthController } from './../features/auth/controllers/AuthController';
-import { expressAuthentication } from './../index';
+import { expressAuthentication } from './../config/authentication';
 // @ts-ignore - no great way to install types from subpackage
 import type { Request as ExRequest, Response as ExResponse, RequestHandler, Router } from 'express';
 
@@ -102,11 +102,13 @@ const models: TsoaRoute.Models = {
         array: { dataType: 'refObject', ref: 'DTOPlayableCard' },
         required: true,
       },
+      drawPileCount: { dataType: 'double', required: true },
       hand: {
         dataType: 'array',
         array: { dataType: 'refObject', ref: 'DTOPlayableCard' },
         required: true,
       },
+      handCount: { dataType: 'double', required: true },
       discardPile: {
         dataType: 'array',
         array: { dataType: 'refObject', ref: 'DTOPlayableCard' },
@@ -288,35 +290,7 @@ const models: TsoaRoute.Models = {
           required: true,
         },
         cardId: { dataType: 'string', required: true },
-        playerId: { dataType: 'string', required: true },
       },
-      validators: {},
-    },
-  },
-  // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-  DTOPassTurnRequest: {
-    dataType: 'refAlias',
-    type: {
-      dataType: 'nestedObjectLiteral',
-      nestedProperties: { playerId: { dataType: 'string', required: true } },
-      validators: {},
-    },
-  },
-  // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-  DTOSurrenderRequest: {
-    dataType: 'refAlias',
-    type: {
-      dataType: 'nestedObjectLiteral',
-      nestedProperties: { playerId: { dataType: 'string', required: true } },
-      validators: {},
-    },
-  },
-  // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-  DTOFinishGameRequest: {
-    dataType: 'refAlias',
-    type: {
-      dataType: 'nestedObjectLiteral',
-      nestedProperties: { winnerId: { dataType: 'string', required: true } },
       validators: {},
     },
   },
@@ -406,7 +380,6 @@ const models: TsoaRoute.Models = {
     properties: {
       id: { dataType: 'string', required: true },
       username: { dataType: 'string', required: true },
-      email: { dataType: 'string', required: true },
       bio: { dataType: 'string', required: true },
       profilePictureUrl: {
         dataType: 'union',
@@ -417,6 +390,7 @@ const models: TsoaRoute.Models = {
         dataType: 'union',
         subSchemas: [{ dataType: 'string' }, { dataType: 'enum', enums: [null] }],
       },
+      email: { dataType: 'string', required: true },
     },
     additionalProperties: false,
   },
@@ -453,6 +427,25 @@ const models: TsoaRoute.Models = {
       },
       validators: {},
     },
+  },
+  // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
+  DTOPublicUser: {
+    dataType: 'refObject',
+    properties: {
+      id: { dataType: 'string', required: true },
+      username: { dataType: 'string', required: true },
+      bio: { dataType: 'string', required: true },
+      profilePictureUrl: {
+        dataType: 'union',
+        subSchemas: [{ dataType: 'string' }, { dataType: 'enum', enums: [null] }],
+      },
+      elo: { dataType: 'double', required: true },
+      favorite_deck: {
+        dataType: 'union',
+        subSchemas: [{ dataType: 'string' }, { dataType: 'enum', enums: [null] }],
+      },
+    },
+    additionalProperties: false,
   },
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
 };
@@ -505,9 +498,11 @@ export function RegisterRoutes(app: Router) {
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
   const argsGameController_getGameWithMetadataById: Record<string, TsoaRoute.ParameterSchema> = {
     gameId: { in: 'path', name: 'gameId', required: true, dataType: 'string' },
+    request: { in: 'request', name: 'request', required: true, dataType: 'object' },
   };
   app.get(
     '/api/games/:gameId/active',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(GameController),
     ...fetchMiddlewares<RequestHandler>(GameController.prototype.getGameWithMetadataById),
 
@@ -548,6 +543,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.get(
     '/api/games/:gameId',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(GameController),
     ...fetchMiddlewares<RequestHandler>(GameController.prototype.getGame),
 
@@ -581,9 +577,11 @@ export function RegisterRoutes(app: Router) {
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
   const argsGameController_endRound: Record<string, TsoaRoute.ParameterSchema> = {
     gameId: { in: 'path', name: 'gameId', required: true, dataType: 'string' },
+    request: { in: 'request', name: 'request', required: true, dataType: 'object' },
   };
   app.post(
     '/api/games/:gameId/end-round',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(GameController),
     ...fetchMiddlewares<RequestHandler>(GameController.prototype.endRound),
 
@@ -617,9 +615,11 @@ export function RegisterRoutes(app: Router) {
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
   const argsGameController_startRound: Record<string, TsoaRoute.ParameterSchema> = {
     gameId: { in: 'path', name: 'gameId', required: true, dataType: 'string' },
+    request: { in: 'request', name: 'request', required: true, dataType: 'object' },
   };
   app.post(
     '/api/games/:gameId/start-round',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(GameController),
     ...fetchMiddlewares<RequestHandler>(GameController.prototype.startRound),
 
@@ -654,9 +654,11 @@ export function RegisterRoutes(app: Router) {
   const argsGameController_placeCard: Record<string, TsoaRoute.ParameterSchema> = {
     gameId: { in: 'path', name: 'gameId', required: true, dataType: 'string' },
     body: { in: 'body', name: 'body', required: true, ref: 'DTOPlaceCardRequest' },
+    request: { in: 'request', name: 'request', required: true, dataType: 'object' },
   };
   app.post(
     '/api/games/:gameId/place-card',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(GameController),
     ...fetchMiddlewares<RequestHandler>(GameController.prototype.placeCard),
 
@@ -690,10 +692,11 @@ export function RegisterRoutes(app: Router) {
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
   const argsGameController_passTurn: Record<string, TsoaRoute.ParameterSchema> = {
     gameId: { in: 'path', name: 'gameId', required: true, dataType: 'string' },
-    body: { in: 'body', name: 'body', required: true, ref: 'DTOPassTurnRequest' },
+    request: { in: 'request', name: 'request', required: true, dataType: 'object' },
   };
   app.post(
     '/api/games/:gameId/pass-turn',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(GameController),
     ...fetchMiddlewares<RequestHandler>(GameController.prototype.passTurn),
 
@@ -727,10 +730,11 @@ export function RegisterRoutes(app: Router) {
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
   const argsGameController_resignGame: Record<string, TsoaRoute.ParameterSchema> = {
     gameId: { in: 'path', name: 'gameId', required: true, dataType: 'string' },
-    body: { in: 'body', name: 'body', required: true, ref: 'DTOSurrenderRequest' },
+    request: { in: 'request', name: 'request', required: true, dataType: 'object' },
   };
   app.post(
     '/api/games/:gameId/resign',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(GameController),
     ...fetchMiddlewares<RequestHandler>(GameController.prototype.resignGame),
 
@@ -762,43 +766,6 @@ export function RegisterRoutes(app: Router) {
     },
   );
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-  const argsGameController_finishGame: Record<string, TsoaRoute.ParameterSchema> = {
-    gameId: { in: 'path', name: 'gameId', required: true, dataType: 'string' },
-    body: { in: 'body', name: 'body', required: true, ref: 'DTOFinishGameRequest' },
-  };
-  app.post(
-    '/api/games/:gameId/finish',
-    ...fetchMiddlewares<RequestHandler>(GameController),
-    ...fetchMiddlewares<RequestHandler>(GameController.prototype.finishGame),
-
-    async function GameController_finishGame(request: ExRequest, response: ExResponse, next: any) {
-      // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-      let validatedArgs: any[] = [];
-      try {
-        validatedArgs = templateService.getValidatedArgs({
-          args: argsGameController_finishGame,
-          request,
-          response,
-          next,
-        });
-
-        const controller = new GameController();
-
-        await templateService.apiHandler({
-          methodName: 'finishGame',
-          controller,
-          response,
-          next,
-          validatedArgs,
-          successStatus: 200,
-        });
-      } catch (err) {
-        return next(err);
-      }
-    },
-  );
-  // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
   const argsGameController_getGameHistory: Record<string, TsoaRoute.ParameterSchema> = {
     userId: { in: 'path', name: 'userId', required: true, dataType: 'string' },
     page: { in: 'query', name: 'page', dataType: 'double' },
@@ -806,6 +773,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.get(
     '/api/games/history/:userId',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(GameController),
     ...fetchMiddlewares<RequestHandler>(GameController.prototype.getGameHistory),
 
@@ -841,42 +809,6 @@ export function RegisterRoutes(app: Router) {
     },
   );
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-  const argsGameController_abandonGame: Record<string, TsoaRoute.ParameterSchema> = {
-    gameId: { in: 'path', name: 'gameId', required: true, dataType: 'string' },
-  };
-  app.post(
-    '/api/games/:gameId/abandon',
-    ...fetchMiddlewares<RequestHandler>(GameController),
-    ...fetchMiddlewares<RequestHandler>(GameController.prototype.abandonGame),
-
-    async function GameController_abandonGame(request: ExRequest, response: ExResponse, next: any) {
-      // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
-
-      let validatedArgs: any[] = [];
-      try {
-        validatedArgs = templateService.getValidatedArgs({
-          args: argsGameController_abandonGame,
-          request,
-          response,
-          next,
-        });
-
-        const controller = new GameController();
-
-        await templateService.apiHandler({
-          methodName: 'abandonGame',
-          controller,
-          response,
-          next,
-          validatedArgs,
-          successStatus: 200,
-        });
-      } catch (err) {
-        return next(err);
-      }
-    },
-  );
-  // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
   const argsUserFactionDeckController_getUserFactionDecks: Record<
     string,
     TsoaRoute.ParameterSchema
@@ -885,6 +817,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.get(
     '/api/user/:userId/decks',
+    authenticateMiddleware([{ jwt: ['account-owner'] }]),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController.prototype.getUserFactionDecks),
 
@@ -929,6 +862,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.get(
     '/api/user/:userId/decks/:factionId',
+    authenticateMiddleware([{ jwt: ['account-owner'] }]),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController),
     ...fetchMiddlewares<RequestHandler>(
       UserFactionDeckController.prototype.getOrCreateUserFactionDeck,
@@ -976,6 +910,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.put(
     '/api/user/:userId/decks/:factionId',
+    authenticateMiddleware([{ jwt: ['account-owner'] }]),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController.prototype.updateUserFactionDeck),
 
@@ -1020,6 +955,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.delete(
     '/api/user/:userId/decks/:factionId',
+    authenticateMiddleware([{ jwt: ['account-owner'] }]),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController.prototype.deleteUserFactionDeck),
 
@@ -1073,6 +1009,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.patch(
     '/api/user/:userId/favorite',
+    authenticateMiddleware([{ jwt: ['account-owner'] }]),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController.prototype.setFavoriteDeck),
 
@@ -1113,6 +1050,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.get(
     '/api/user/:userId/favorite',
+    authenticateMiddleware([{ jwt: ['account-owner'] }]),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController),
     ...fetchMiddlewares<RequestHandler>(UserFactionDeckController.prototype.getFavoriteDeck),
 
@@ -1266,6 +1204,7 @@ export function RegisterRoutes(app: Router) {
   };
   app.get(
     '/api/auth/users/:userId',
+    authenticateMiddleware([{ jwt: [] }]),
     ...fetchMiddlewares<RequestHandler>(AuthController),
     ...fetchMiddlewares<RequestHandler>(AuthController.prototype.getUser),
 
