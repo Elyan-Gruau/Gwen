@@ -13,7 +13,7 @@ const DeckPile = ({ count, factionId, onClick, visibleSide = 'back', cards }: De
   const backImageUrl = `/data-packs/the-witcher/back/${factionId}_back.jpg`;
 
   return (
-    <div className={styles.wrapper} onClick={onClick}>
+    <div className={`${styles.wrapper} ${onClick ? styles.clickable : ''}`} onClick={onClick}>
       <div className={styles.cardStack}>
         {visibleSide === 'front' && cards && cards.length > 0
           ? cards.slice(0, 3).map((card, index) => (

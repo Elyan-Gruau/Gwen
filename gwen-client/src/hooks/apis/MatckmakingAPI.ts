@@ -10,6 +10,7 @@ import {
 } from 'gwen-common';
 import { getGameURL } from '../../utils/URLProvider';
 import { API_BASE_URL } from '../../constants/api';
+import { getAuthToken } from './AuthAPI';
 
 const SOCKET_BASE_URL = import.meta.env.VITE_SOCKET_URL || API_BASE_URL.replace(/\/api\/?$/, '');
 
@@ -22,10 +23,7 @@ export type UseMatchmakingResult = {
   searchTimeMs: number;
 };
 
-export const useMatchmaking = (
-  userId: string | null,
-  deckId: string | null,
-): UseMatchmakingResult => {
+export const useMatchmaking = (deckId: string | null): UseMatchmakingResult => {
   const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [queuePosition, setQueuePosition] = useState(0);
@@ -40,24 +38,29 @@ export const useMatchmaking = (
   const [userElo, setUserElo] = useState(1200); // default ELO
 
   useEffect(() => {
-    if (!userId || !deckId) {
+    if (!deckId) {
       return;
     }
 
     const newSocket = io(SOCKET_BASE_URL, {
-      auth: { userId },
+      auth: (sendCredentials) => sendCredentials({ token: getAuthToken() }),
     });
 
     const joinQueue = () => {
       setError(null);
-      newSocket.emit(MATCHMAKING_JOIN, { userId, deckId });
+      newSocket.emit(MATCHMAKING_JOIN, { deckId });
     };
 
     newSocket.on('connect', joinQueue);
     newSocket.on('disconnect', () => setIsSearching(false));
 
     newSocket.on('connect_error', () => {
-      setError('Unable to reach the server, trying again...');
+      const isRefusedByServer = !newSocket.active;
+      setError(
+        isRefusedByServer
+          ? 'Your session has expired, please log in again'
+          : 'Unable to reach the server, trying again...',
+      );
     });
 
     // Server events
@@ -87,19 +90,19 @@ export const useMatchmaking = (
 
     const handleBeforeUnload = () => {
       // Notify the server that the user is leaving the queue
-      newSocket.emit(MATCHMAKING_LEAVE, { userId });
+      newSocket.emit(MATCHMAKING_LEAVE);
     };
 
     window.addEventListener('beforeunload', handleBeforeUnload);
 
     return () => {
       // Notify the server that the user is leaving the queue
-      newSocket.emit(MATCHMAKING_LEAVE, { userId });
+      newSocket.emit(MATCHMAKING_LEAVE);
       window.removeEventListener('beforeunload', handleBeforeUnload);
       // Then close the socket connection
       newSocket.disconnect();
     };
-  }, [userId, deckId]);
+  }, [deckId]);
 
   // Update search time and range every 500ms
   useEffect(() => {

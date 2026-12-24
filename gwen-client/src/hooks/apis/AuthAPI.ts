@@ -13,7 +13,9 @@ const setAxiosAuthToken = (token: string | null) => {
   }
 };
 
-export const hasAuthToken = () => localStorage.getItem(AUTH_TOKEN_KEY) !== null;
+export const getAuthToken = () => localStorage.getItem(AUTH_TOKEN_KEY);
+
+export const hasAuthToken = () => getAuthToken() !== null;
 
 /**
  * Initialiser le token depuis le localStorage au démarrage

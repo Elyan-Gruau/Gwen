@@ -4,7 +4,7 @@ import type { DBUser } from '../../features/auth/model/DBUser';
 describe('JwtService', () => {
   let jwtService: JwtService;
   const secret = 'test-secret-key';
-  const expirationMs = 3600000; // 1 hour
+  const oneHourInSeconds = 3600;
 
   const mockUser: DBUser = {
     _id: { toString: () => 'user-123' } as unknown as DBUser['_id'],
@@ -16,7 +16,7 @@ describe('JwtService', () => {
   };
 
   beforeEach(() => {
-    jwtService = new JwtService(secret, expirationMs);
+    jwtService = new JwtService(secret, oneHourInSeconds);
   });
 
   describe('generateToken', () => {
@@ -60,6 +60,14 @@ describe('JwtService', () => {
   });
 
   describe('extractExpiration', () => {
+    it('should expire once the configured number of seconds has passed', () => {
+      const issuedAt = Date.now();
+      const expiration = jwtService.extractExpiration(jwtService.generateToken(mockUser));
+
+      const lifetimeInSeconds = (expiration.getTime() - issuedAt) / 1000;
+      expect(Math.abs(lifetimeInSeconds - oneHourInSeconds)).toBeLessThan(5);
+    });
+
     it('should extract expiration date from valid token', () => {
       const token = jwtService.generateToken(mockUser);
       const expiration = jwtService.extractExpiration(token);
@@ -136,7 +144,7 @@ describe('JwtService', () => {
 
     it('should return false for token with different secret', () => {
       const token = jwtService.generateToken(mockUser);
-      const differentService = new JwtService('different-secret', expirationMs);
+      const differentService = new JwtService('different-secret', oneHourInSeconds);
       const isValid = differentService.validateToken(token, 'testuser');
 
       expect(isValid).toBe(false);

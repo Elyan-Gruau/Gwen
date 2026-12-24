@@ -1,8 +1,8 @@
 import type { Server, Socket } from 'socket.io';
-import type { PlayableCard, PlayCardRequest, PlayCardResponse, Player } from 'gwen-common';
-import { GAMEPLAY_EVENTS, UnitCard } from 'gwen-common';
+import type { Game, PlayCardRequest, PlayCardResponse } from 'gwen-common';
+import { GAMEPLAY_EVENTS } from 'gwen-common';
 import { GameManager } from '../services/GameManager.js';
-import { GamePlayValidator } from '../services/GamePlayValidator.js';
+import { GameMapper } from '../mappers/GameMapper';
 
 export class GameplayGateway {
   private gameManager: GameManager;
@@ -23,6 +23,7 @@ export class GameplayGateway {
       socket.on('gameplay:join-game', (data?: { gameId?: unknown }) => {
         const gameId = data?.gameId;
         if (typeof gameId !== 'string') return;
+        if (!this.gameManager.findActiveGameOfPlayer(gameId, socket.data.userId)) return;
 
         socket.join(`game:${gameId}`);
 
@@ -57,86 +58,33 @@ export class GameplayGateway {
   private async handlePlayCard(socket: Socket, request: PlayCardRequest) {
     try {
       const { gameId, cardId, rowType } = request;
+      const { userId } = socket.data;
+      const { game } = this.gameManager.getActiveGameOfPlayer(gameId, userId);
 
-      // Get the active game
-      const gameWithMetadata = this.gameManager.getActiveGameById(gameId);
-      const { game } = gameWithMetadata;
+      game.placeCard(userId, cardId, rowType);
+      game.getPlayers().forEach((player) => game.autoPassIfNoCards(player.getUserId()));
 
-      // TODO: Determine which player is making the move (use socket authentication)
-      // For now, infer the player from the card presence in hand
-      const allPlayers = game.getPlayers();
-      const playingPlayer = this.findPlayerOwningCard(allPlayers, cardId);
-
-      // Validate the move
-      const validation = GamePlayValidator.validatePlayCard(game, playingPlayer, request);
-
-      if (!validation.valid) {
-        const response: PlayCardResponse = {
-          success: false,
-          message: validation.error || 'Invalid move',
-        };
-        socket.emit(GAMEPLAY_EVENTS.PLAY_CARD_RESPONSE, response);
-        return;
-      }
-
-      // Apply the move to the game state
-      // 1. Remove the card from the player's hand
-      const deck = playingPlayer.getDeck();
-      const playedCard = deck.findCardInHandById(cardId);
-      deck.playCard(cardId);
-
-      // 2. Place it on the board in the specified row (only UnitCards can be placed on a row)
-      if (playedCard instanceof UnitCard) {
-        const playerRows = game.getPlayerRows(playingPlayer.getUserId());
-        const targetRow = playerRows.getRow(rowType);
-        targetRow.addCard(playedCard);
-        // Update scores after the card is placed
-        playerRows.updateScore();
-      } else {
-        // For now, non-unit cards are simply discarded (TODO: handle specials properly)
-        deck.getDiscarded().push(playedCard);
-      }
-
-      // Send success response
-      const response: PlayCardResponse = {
-        success: true,
-        message: 'Card played successfully',
-      };
-      socket.emit(GAMEPLAY_EVENTS.PLAY_CARD_RESPONSE, response);
-
-      // Broadcast updated game state to all players in the room
-      this.io.to(`game:${gameId}`).emit(GAMEPLAY_EVENTS.GAME_STATE_UPDATED, {
-        game: {
-          phase: game.getPhase(),
-          player1: game.getPlayer1(),
-          player2: game.getPlayer2(),
-          player1Rows: game.getPlayer1Rows(),
-          player2Rows: game.getPlayer2Rows(),
-        },
-      });
+      this.respondToPlayCard(socket, { success: true, message: 'Card played successfully' });
+      await this.broadcastGameState(gameId, game);
     } catch (error) {
       console.error('Error handling play card:', error);
-      const response: PlayCardResponse = {
+      this.respondToPlayCard(socket, {
         success: false,
-        message: 'Server error',
-      };
-      socket.emit(GAMEPLAY_EVENTS.PLAY_CARD_RESPONSE, response);
+        message: error instanceof Error ? error.message : 'Server error',
+      });
     }
   }
 
-  /**
-   * Finds the player whose hand currently contains the given card id.
-   * Falls back to the first player if no direct match is found.
-   */
-  private findPlayerOwningCard(players: Player[], cardId: string): Player {
-    for (const player of players) {
-      const hand = player.getDeck().getHand();
-      if (hand.some((card: PlayableCard) => card.getId() === cardId)) {
-        return player;
-      }
-    }
+  private respondToPlayCard(socket: Socket, response: PlayCardResponse) {
+    socket.emit(GAMEPLAY_EVENTS.PLAY_CARD_RESPONSE, response);
+  }
 
-    // Fallback: return first player (should not normally happen)
-    return players[0];
+  private async broadcastGameState(gameId: string, game: Game) {
+    const playerSockets = await this.io.in(`game:${gameId}`).fetchSockets();
+    for (const playerSocket of playerSockets) {
+      playerSocket.emit(GAMEPLAY_EVENTS.GAME_STATE_UPDATED, {
+        game: GameMapper.toDTO(game, playerSocket.data.userId),
+      });
+    }
   }
 }

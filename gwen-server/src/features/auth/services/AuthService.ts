@@ -18,7 +18,6 @@ export class AuthService {
     private readonly userService: UserService,
     private readonly passwordHasher: PasswordHasher,
     private readonly jwtService: JwtService,
-    private readonly jwtExpiration: number,
   ) {}
 
   private async loginByIdentifier(identifier: string, plainPassword: string): Promise<DBUser> {

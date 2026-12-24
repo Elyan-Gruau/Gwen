@@ -5,8 +5,10 @@ import {
   Path,
   Post,
   QueryParam,
+  Request,
   Response,
   Route,
+  Security,
   SuccessResponse,
   Tags,
 } from 'tsoa';
@@ -16,37 +18,40 @@ import { EloService } from '../services/EloService.js';
 import { UserRepository } from '../../auth/repository/UserRepository.js';
 
 import type {
-  DTOFinishGameRequest,
   DTOGame,
   DTOGameWithMetadata,
   DTORoundEndResult,
   DTOGameEndResult,
   DTOPlaceCardRequest,
-  DTOPassTurnRequest,
-  DTOSurrenderRequest,
   DTOGameHistoryEntry,
   DTOGameHistoryPage,
   DTOGameHistoryResult,
 } from '../dtos/DTOGame.js';
 import { TURN_DURATION_SECONDS } from 'gwen-common';
 import type { DBGame } from '../model/DBGame.js';
-import { PlayerMapper } from '../mappers/PlayerMapper';
-import { PlayerRowMapper } from '../mappers/PlayerRowMapper';
+import type { AuthenticatedRequest } from '../../../config/authentication.js';
+import { GameMapper } from '../mappers/GameMapper';
 
 const gameService = new GameService();
 const userRepository = new UserRepository();
 
 @Route('games')
 @Tags('Games')
+@Security('jwt')
+@Response('401', 'Unauthorized')
 export class GameController extends Controller {
   @Get('{gameId}/active')
   @SuccessResponse('200', 'Active game with metadata')
   @Response('404', 'Active game not found')
   @Response('500', 'Server error')
-  public async getGameWithMetadataById(@Path() gameId: string): Promise<DTOGameWithMetadata> {
+  public async getGameWithMetadataById(
+    @Path() gameId: string,
+    @Request() request: AuthenticatedRequest,
+  ): Promise<DTOGameWithMetadata> {
     try {
+      const { userId } = request.user;
       const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameById(gameId);
+      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
       const { game } = gameWithMetadata;
 
       // Auto-pass if the current player's turn has exceeded the time limit
@@ -66,7 +71,7 @@ export class GameController extends Controller {
         }
       }
 
-      return await this.toDTOGameWithMetadata(gameWithMetadata);
+      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
         return this.throwHttpError(`Active game with ${gameId} not found`, 404);
@@ -97,16 +102,20 @@ export class GameController extends Controller {
   @Response('400', 'Cannot end round')
   @Response('404', 'Game not found')
   @Response('500', 'Server error')
-  public async endRound(@Path() gameId: string): Promise<DTOGameWithMetadata> {
+  public async endRound(
+    @Path() gameId: string,
+    @Request() request: AuthenticatedRequest,
+  ): Promise<DTOGameWithMetadata> {
     try {
+      const { userId } = request.user;
       const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameById(gameId);
+      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
       const game = gameWithMetadata.game;
 
       // Determine round result and advance game state
       game.endRound();
 
-      return await this.toDTOGameWithMetadata(gameWithMetadata);
+      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
         return this.throwHttpError(`Game ${gameId} not found`, 404);
@@ -123,15 +132,19 @@ export class GameController extends Controller {
   @Response('400', 'Cannot start round')
   @Response('404', 'Game not found')
   @Response('500', 'Server error')
-  public async startRound(@Path() gameId: string): Promise<DTOGameWithMetadata> {
+  public async startRound(
+    @Path() gameId: string,
+    @Request() request: AuthenticatedRequest,
+  ): Promise<DTOGameWithMetadata> {
     try {
+      const { userId } = request.user;
       const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameById(gameId);
+      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
       const game = gameWithMetadata.game;
 
       game.startRound();
 
-      return await this.toDTOGameWithMetadata(gameWithMetadata);
+      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
         return this.throwHttpError(`Game ${gameId} not found`, 404);
@@ -151,18 +164,20 @@ export class GameController extends Controller {
   public async placeCard(
     @Path() gameId: string,
     @Body() body: DTOPlaceCardRequest,
+    @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
     try {
+      const { userId } = request.user;
       const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameById(gameId);
+      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
       const game = gameWithMetadata.game;
 
-      if (!body?.playerId || !body?.cardId || !body?.rowType) {
-        return this.throwHttpError('playerId, cardId, and rowType are required', 400);
+      if (!body?.cardId || !body?.rowType) {
+        return this.throwHttpError('cardId and rowType are required', 400);
       }
 
       // Place the card
-      game.placeCard(body.playerId, body.cardId, body.rowType);
+      game.placeCard(userId, body.cardId, body.rowType);
 
       // Auto-pass players with no cards left
       const player1 = game.getPlayer1();
@@ -170,7 +185,7 @@ export class GameController extends Controller {
       game.autoPassIfNoCards(player1.getUserId());
       game.autoPassIfNoCards(player2.getUserId());
 
-      return await this.toDTOGameWithMetadata(gameWithMetadata);
+      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
         return this.throwHttpError(`Game ${gameId} not found`, 404);
@@ -189,19 +204,16 @@ export class GameController extends Controller {
   @Response('500', 'Server error')
   public async passTurn(
     @Path() gameId: string,
-    @Body() body: DTOPassTurnRequest,
+    @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
     try {
+      const { userId } = request.user;
       const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameById(gameId);
+      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
       const game = gameWithMetadata.game;
 
-      if (!body?.playerId) {
-        return this.throwHttpError('playerId is required', 400);
-      }
-
       // Pass the turn
-      game.passTurn(body.playerId);
+      game.passTurn(userId);
 
       // Auto-pass players with no cards left
       const player1 = game.getPlayer1();
@@ -209,7 +221,7 @@ export class GameController extends Controller {
       game.autoPassIfNoCards(player1.getUserId());
       game.autoPassIfNoCards(player2.getUserId());
 
-      return await this.toDTOGameWithMetadata(gameWithMetadata);
+      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
         return this.throwHttpError(`Game ${gameId} not found`, 404);
@@ -223,35 +235,32 @@ export class GameController extends Controller {
 
   @Post('{gameId}/resign')
   @SuccessResponse('200', 'Player resigned, opponent wins')
-  @Response('400', 'Missing playerId')
+  @Response('400', 'Cannot resign')
   @Response('404', 'Game not found')
   @Response('500', 'Server error')
   public async resignGame(
     @Path() gameId: string,
-    @Body() body: DTOSurrenderRequest,
+    @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
     try {
-      if (!body?.playerId) {
-        return this.throwHttpError('playerId is required', 400);
-      }
-
+      const { userId } = request.user;
       const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameById(gameId);
+      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
       const { game, metadata } = gameWithMetadata;
 
       // Resign in-memory game
-      game.resign(body.playerId);
+      game.resign(userId);
 
       // Determine the opponent
       const opponentId =
-        game.getPlayer1().getUserId() === body.playerId
+        game.getPlayer1().getUserId() === userId
           ? game.getPlayer2().getUserId()
           : game.getPlayer1().getUserId();
 
       // Database
       await gameService.finishGame(metadata._id?.toString() || '', opponentId);
 
-      return await this.toDTOGameWithMetadata(gameWithMetadata);
+      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
     } catch (error) {
       if (error instanceof Error && error.message.includes('not found')) {
         return this.throwHttpError(`Game ${gameId} not found`, 404);
@@ -260,31 +269,6 @@ export class GameController extends Controller {
         return this.throwHttpError(error.message, 400);
       }
       return this.throwHttpError('Failed to resign', 500);
-    }
-  }
-
-  @Post('{gameId}/finish')
-  @SuccessResponse('200', 'Game finished successfully')
-  @Response('400', 'Missing winnerId')
-  @Response('404', 'Game not found')
-  @Response('500', 'Server error')
-  public async finishGame(
-    @Path() gameId: string,
-    @Body() body: DTOFinishGameRequest,
-  ): Promise<DTOGame> {
-    try {
-      if (!body?.winnerId) {
-        return this.throwHttpError('winnerId is required', 400);
-      }
-
-      const updatedGame = await gameService.finishGame(gameId, body.winnerId);
-      if (!updatedGame) {
-        return this.throwHttpError('Game not found', 404);
-      }
-
-      return this.toDto(updatedGame);
-    } catch {
-      return this.throwHttpError('Failed to finish game', 500);
     }
   }
 
@@ -338,23 +322,6 @@ export class GameController extends Controller {
     }
   }
 
-  @Post('{gameId}/abandon')
-  @SuccessResponse('200', 'Game abandoned successfully')
-  @Response('404', 'Game not found')
-  @Response('500', 'Server error')
-  public async abandonGame(@Path() gameId: string): Promise<DTOGame> {
-    try {
-      const updatedGame = await gameService.abandonGame(gameId);
-      if (!updatedGame) {
-        return this.throwHttpError('Game not found', 404);
-      }
-
-      return this.toDto(updatedGame);
-    } catch {
-      return this.throwHttpError('Failed to abandon game', 500);
-    }
-  }
-
   private toDto(game: DBGame): DTOGame {
     return {
       _id: game._id?.toString() || '',
@@ -369,6 +336,7 @@ export class GameController extends Controller {
 
   private async toDTOGameWithMetadata(
     gameWithMetadata: GameWithMetadata,
+    viewerId: string,
   ): Promise<DTOGameWithMetadata> {
     const { metadata, game } = gameWithMetadata;
 
@@ -474,14 +442,7 @@ export class GameController extends Controller {
     return {
       metadata: this.toDto(metadata),
       game: {
-        phase: game.getPhase(),
-        currentRound: game.getCurrentRound(),
-        currentPlayerTurnUserId: game.getCurrentPlayerTurnUserId(),
-        turnStartedAt: game.getTurnStartedAt()?.toISOString() ?? null,
-        player1: PlayerMapper.toDTO(game.getPlayer1()),
-        player2: PlayerMapper.toDTO(game.getPlayer2()),
-        player1Rows: PlayerRowMapper.toDTO(game.getPlayer1Rows()),
-        player2Rows: PlayerRowMapper.toDTO(game.getPlayer2Rows()),
+        ...GameMapper.toDTO(game, viewerId),
         lastRoundResult: lastRoundResult || null,
         gameEndResult: gameEndResult || null,
       },

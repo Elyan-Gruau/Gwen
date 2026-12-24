@@ -1,11 +1,14 @@
-export interface DTOUser {
+export interface DTOPublicUser {
   id: string;
   username: string;
-  email: string;
   bio: string;
   profilePictureUrl?: string | null;
   elo: number;
   favorite_deck?: string | null;
+}
+
+export interface DTOUser extends DTOPublicUser {
+  email: string;
 }
 
 export class DTOLoginResponse {

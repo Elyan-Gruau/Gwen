@@ -8,6 +8,7 @@ import {
   Put,
   Response,
   Route,
+  Security,
   SuccessResponse,
   Tags,
 } from 'tsoa';
@@ -27,6 +28,9 @@ const userService = new UserService(userRepository);
 
 @Route('user')
 @Tags('User Faction Decks')
+@Security('jwt', ['account-owner'])
+@Response('401', 'Unauthorized')
+@Response('403', 'Not the owner of the account')
 export class UserFactionDeckController extends Controller {
   @Get('{userId}/decks')
   @SuccessResponse('200', 'List of user faction decks')

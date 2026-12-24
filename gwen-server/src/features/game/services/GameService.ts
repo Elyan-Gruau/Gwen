@@ -42,10 +42,6 @@ export class GameService {
     });
   }
 
-  public async abandonGame(gameId: string): Promise<DBGame | null> {
-    return this.gameRepository.update(gameId, { status: 'ABANDONED', updated_at: new Date() });
-  }
-
   public async markEloApplied(gameId: string): Promise<void> {
     return this.gameRepository.markEloApplied(gameId);
   }

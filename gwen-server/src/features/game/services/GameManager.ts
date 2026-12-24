@@ -33,13 +33,19 @@ export class GameManager {
     return maybeFactionDeckService;
   }
 
-  public getActiveGameById = (gameId: string): GameWithMetadata => {
-    const maybeGame = this.activeGames.get(gameId);
-    if (!maybeGame) {
-      throw new Error(`Active game with id ${gameId} not found`);
+  public findActiveGameOfPlayer(gameId: string, userId: string): GameWithMetadata | undefined {
+    const activeGame = this.activeGames.get(gameId);
+    const isPlayer = activeGame?.game.getPlayers().some((p) => p.getUserId() === userId);
+    return isPlayer ? activeGame : undefined;
+  }
+
+  public getActiveGameOfPlayer(gameId: string, userId: string): GameWithMetadata {
+    const activeGame = this.findActiveGameOfPlayer(gameId, userId);
+    if (!activeGame) {
+      throw new Error(`Active game with id ${gameId} not found for user ${userId}`);
     }
-    return maybeGame;
-  };
+    return activeGame;
+  }
 
   public activateGame(game: DBGame, player1: Player, player2: Player): Game {
     if (!game._id) {

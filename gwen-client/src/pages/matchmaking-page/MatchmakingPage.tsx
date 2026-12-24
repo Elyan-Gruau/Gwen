@@ -1,20 +1,16 @@
 import styles from './MatchmakingPage.module.scss';
 import { useMatchmaking } from '../../hooks/apis/MatckmakingAPI';
-import { useAuthContext } from '../../contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { ROUTES } from '../../constants/routes';
 import Button from '../../components/reusable/button/Button';
 import Spinner from '../../components/spinner/Spinner';
 
 const MatchmakingPage = () => {
-  const { user } = useAuthContext();
   const navigate = useNavigate();
   const location = useLocation();
   const deckId = (location.state as { deckId?: string } | null)?.deckId ?? null;
-  const { isSearching, error, queuePosition, poolSize, searchRange, searchTimeMs } = useMatchmaking(
-    user?.id ?? null,
-    deckId,
-  );
+  const { isSearching, error, queuePosition, poolSize, searchRange, searchTimeMs } =
+    useMatchmaking(deckId);
 
   const handleCancel = () => navigate(ROUTES.HOME);
 

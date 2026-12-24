@@ -78,7 +78,6 @@ const GameView = ({
         await placeCardMutation.mutateAsync({
           gameId,
           data: {
-            playerId: currentUserId,
             cardId: selectedCardId,
             rowType,
           },
@@ -96,7 +95,6 @@ const GameView = ({
       selectedCardId,
       isYourTurn,
       currentPlayerHasPassed,
-      currentUserId,
       gameId,
       placeCardMutation,
       onSelectCard,
@@ -110,12 +108,12 @@ const GameView = ({
   const handleResign = useCallback(async () => {
     if (!window.confirm('Are you sure you want to resign? You will lose the game.')) return;
     try {
-      await resignMutation.mutateAsync({ gameId, playerId: currentUserId });
+      await resignMutation.mutateAsync({ gameId });
       refetchGame();
     } catch (error) {
       console.error('Failed to resign:', error);
     }
-  }, [currentUserId, gameId, resignMutation, refetchGame]);
+  }, [gameId, resignMutation, refetchGame]);
 
   /**
    * Handle pass turn
@@ -124,27 +122,14 @@ const GameView = ({
     if (!isYourTurn || currentPlayerHasPassed) return;
 
     try {
-      await passTurnMutation.mutateAsync({
-        gameId,
-        data: {
-          playerId: currentUserId,
-        },
-      });
+      await passTurnMutation.mutateAsync({ gameId });
       soundService.playPassTurn();
       onSelectCard(null);
       refetchGame();
     } catch (error) {
       console.error('Failed to pass turn:', error);
     }
-  }, [
-    isYourTurn,
-    currentPlayerHasPassed,
-    currentUserId,
-    gameId,
-    passTurnMutation,
-    onSelectCard,
-    refetchGame,
-  ]);
+  }, [isYourTurn, currentPlayerHasPassed, gameId, passTurnMutation, onSelectCard, refetchGame]);
 
   if (!user) {
     return <Spinner />;
@@ -161,6 +146,8 @@ const GameView = ({
   // Get the current player's game result
   const currentPlayerGameResult = game.getGameResult(currentUserId);
   const opponentUserId = categorisedPlayers.getOpponent().getUserId();
+  const { player1, player2 } = gameMetadata.game;
+  const opponentDeck = player1.userId === opponentUserId ? player1.deck : player2.deck;
   const opponentName = gameMetadata.usernames?.[opponentUserId] || opponentUserId || 'Opponent';
   const currentUserElo = user?.elo ?? 0;
 
@@ -214,8 +201,10 @@ const GameView = ({
         <PlayerPanel
           topPlayer={categorisedPlayers.getOpponent()}
           topPlayerRows={opponentRows}
+          topHandCount={opponentDeck.handCount}
           bottomPlayer={categorisedPlayers.getCurrentPlayer()}
           bottomPlayerRows={currentPlayerRows}
+          bottomHandCount={currentPlayerHand.length}
           onPass={handlePassTurn}
           onResign={handleResign}
           passDisabled={passTurnMutation.isPending || !isYourTurn || currentPlayerHasPassed}
@@ -246,6 +235,7 @@ const GameView = ({
         />
         <DeckPanel
           opponent={categorisedPlayers.getOpponent()}
+          opponentDrawPileCount={opponentDeck.drawPileCount}
           player={categorisedPlayers.getCurrentPlayer()}
         />
       </div>

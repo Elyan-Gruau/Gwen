@@ -22,7 +22,7 @@ describe('AuthService Integration Tests', () => {
   let userRepository: UserRepository;
 
   const jwtSecret = 'test-secret-key';
-  const jwtExpiration = 3600000; // 1 hour
+  const oneHourInSeconds = 3600;
 
   beforeAll(async () => {
     // Start in-memory MongoDB server
@@ -34,8 +34,8 @@ describe('AuthService Integration Tests', () => {
     userRepository = new UserRepository();
     userService = new UserService(userRepository);
     passwordHasher = new PasswordHasher();
-    jwtService = new JwtService(jwtSecret, jwtExpiration);
-    authService = new AuthService(userService, passwordHasher, jwtService, jwtExpiration);
+    jwtService = new JwtService(jwtSecret, oneHourInSeconds);
+    authService = new AuthService(userService, passwordHasher, jwtService);
   });
 
   afterAll(async () => {

@@ -22,7 +22,14 @@ class FakeSocket {
   private readonly messagesToClient: { event: string; data: unknown }[] = [];
   private readonly handlers: { event: string; handler: Handler }[] = [];
 
-  constructor(readonly id: string) {}
+  readonly data: { userId: string };
+
+  constructor(
+    readonly id: string,
+    userId: string,
+  ) {
+    this.data = { userId };
+  }
 
   on(event: string, handler: Handler) {
     this.handlers.push({ event, handler });
@@ -60,8 +67,8 @@ class FakeServer {
     };
   }
 
-  connect(id: string): FakeSocket {
-    const socket = new FakeSocket(id);
+  connect(id: string, userId: string): FakeSocket {
+    const socket = new FakeSocket(id, userId);
     this.sockets.set(id, socket);
     this.onConnection.forEach((handler) => handler(socket));
     return socket;
@@ -112,27 +119,27 @@ describe('Matchmaking', () => {
     jest.restoreAllMocks();
   });
 
-  const join = (socket: FakeSocket, userId: string, deckId = FACTION_ID) =>
-    socket.clientSends(MATCHMAKING_JOIN, { userId, deckId });
+  const join = (socket: FakeSocket, deckId = FACTION_ID) =>
+    socket.clientSends(MATCHMAKING_JOIN, { deckId });
 
   it.each([MATCHMAKING_JOIN, MATCHMAKING_LEAVE, 'gameplay:join-game'])(
     'should survive a %s event with an invalid payload',
     async (event) => {
-      const socket = server.connect('socket-a');
+      const socket = server.connect('socket-a', 'alice');
 
       await expect(socket.clientSends(event)).resolves.toBeUndefined();
       await expect(socket.clientSends(event, null)).resolves.toBeUndefined();
-      await expect(socket.clientSends(event, { userId: { $ne: null } })).resolves.toBeUndefined();
+      await expect(socket.clientSends(event, { deckId: { $ne: null } })).resolves.toBeUndefined();
       expect(matchmakingService.getPoolSize()).toBe(0);
     },
   );
 
   it('should match two players and tell both of them', async () => {
-    const alice = server.connect('socket-a');
-    const bob = server.connect('socket-b');
+    const alice = server.connect('socket-a', 'alice');
+    const bob = server.connect('socket-b', 'bob');
 
-    await join(alice, 'alice');
-    await join(bob, 'bob');
+    await join(alice);
+    await join(bob);
 
     expect(alice.clientReceived(MATCHMAKING_JOINED)).toBe(true);
     expect(alice.clientReceived(MATCHMAKING_FOUND)).toBe(true);
@@ -140,33 +147,42 @@ describe('Matchmaking', () => {
     expect(matchmakingService.getPoolSize()).toBe(0);
   });
 
+  it('should queue the authenticated user whatever user id the client sends', async () => {
+    const mallory = server.connect('socket-a', 'mallory');
+
+    await mallory.clientSends(MATCHMAKING_JOIN, { userId: 'alice', deckId: FACTION_ID });
+
+    expect(matchmakingService.getSearchRange('mallory')).not.toBeNull();
+    expect(matchmakingService.getSearchRange('alice')).toBeNull();
+  });
+
   it.each([MATCHMAKING_LEAVE, 'disconnect'])(
     'should not queue a player when a %s event arrives before the end of the join',
     async (event) => {
-      const alice = server.connect('socket-a');
+      const alice = server.connect('socket-a', 'alice');
 
-      const joining = join(alice, 'alice');
-      await alice.clientSends(event, { userId: 'alice' });
+      const joining = join(alice);
+      await alice.clientSends(event);
       await joining;
 
       expect(matchmakingService.getPoolSize()).toBe(0);
     },
   );
 
-  it('should keep a player queued when another socket leaves in their name', async () => {
-    const alice = server.connect('socket-a');
-    const previousTab = server.connect('socket-b');
-    await join(alice, 'alice');
+  it('should keep a player queued when one of their previous tabs leaves', async () => {
+    const alice = server.connect('socket-a', 'alice');
+    const previousTab = server.connect('socket-b', 'alice');
+    await join(alice);
 
-    await previousTab.clientSends(MATCHMAKING_LEAVE, { userId: 'alice' });
+    await previousTab.clientSends(MATCHMAKING_LEAVE);
 
     expect(matchmakingService.getPoolSize()).toBe(1);
   });
 
   it('should refuse a player whose selected deck is not valid', async () => {
-    const alice = server.connect('socket-a');
+    const alice = server.connect('socket-a', 'alice');
 
-    await join(alice, 'alice', UNFINISHED_DECK);
+    await join(alice, UNFINISHED_DECK);
 
     expect(alice.clientReceived(MATCHMAKING_ERROR)).toBe(true);
     expect(alice.clientReceived(MATCHMAKING_JOINED)).toBe(false);
@@ -175,11 +191,11 @@ describe('Matchmaking', () => {
 
   it('should tell both players and stop when the game cannot be created', async () => {
     createGame.mockRejectedValue(new Error('database down'));
-    const alice = server.connect('socket-a');
-    const bob = server.connect('socket-b');
+    const alice = server.connect('socket-a', 'alice');
+    const bob = server.connect('socket-b', 'bob');
 
-    await join(alice, 'alice');
-    await join(bob, 'bob');
+    await join(alice);
+    await join(bob);
 
     expect(alice.clientReceived(MATCHMAKING_ERROR)).toBe(true);
     expect(bob.clientReceived(MATCHMAKING_ERROR)).toBe(true);

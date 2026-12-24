@@ -43,11 +43,11 @@ export class MatchmakingGateway {
     });
   }
 
-  private async handleJoin(socket: Socket, data?: { userId?: unknown; deckId?: unknown }) {
-    const userId = data?.userId;
+  private async handleJoin(socket: Socket, data?: { deckId?: unknown }) {
+    const { userId } = socket.data;
     const deckId = data?.deckId;
-    if (typeof userId !== 'string' || typeof deckId !== 'string') {
-      socket.emit(MATCHMAKING_ERROR, { message: 'A user and a deck are required' });
+    if (typeof deckId !== 'string') {
+      socket.emit(MATCHMAKING_ERROR, { message: 'A deck is required' });
       return;
     }
 

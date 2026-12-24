@@ -5,25 +5,27 @@ import DeckPile from '../../../reusable/deck-pile/DeckPile';
 import { useDisclosure } from '../../../../hooks/useDisclosure';
 
 export type DeckPileProps = {
-  drawPile: PlayableCard[];
+  visibleCards: PlayableCard[];
+  count: number;
   factionId: string;
 };
 
-const DrawPile = ({ drawPile, factionId }: DeckPileProps) => {
+const DrawPile = ({ visibleCards, count, factionId }: DeckPileProps) => {
   const { isOpen, open, close } = useDisclosure(false);
-  const isEmpty = drawPile.length === 0;
+  const isEmpty = count === 0;
+  const canBeViewed = visibleCards.length > 0;
 
   return (
     <>
       {isEmpty ? (
         <EmptyDeckSlot title="Draw pile is empty" />
       ) : (
-        <DeckPile factionId={factionId} count={drawPile.length} onClick={open} />
+        <DeckPile factionId={factionId} count={count} onClick={canBeViewed ? open : undefined} />
       )}
       <CardListViewer
         cardSize={'large'}
         isOpen={isOpen}
-        cards={drawPile}
+        cards={visibleCards}
         onClose={close}
         title="Draw pile"
       />
