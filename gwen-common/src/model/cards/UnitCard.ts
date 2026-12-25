@@ -1,4 +1,4 @@
-import type { UnitsRangeType } from '../../types/RangeType.js';
+import type { RangeType, UnitsRangeType } from '../../types/RangeType.js';
 import type { UnitCardConfig } from '../../types/game/configs/UnitCardConfig.js';
 import type { UnitCardAbilityType } from '../../types/UnitCardAbilityType.js';
 import { Card } from './Card.js';
@@ -27,6 +27,11 @@ export class UnitCard extends Card {
 
   hasRange(range: UnitsRangeType): boolean {
     return this.ranges.includes(range);
+  }
+
+  canBePlacedOn(row: RangeType): boolean {
+    const isAgileRow = row === 'MELEE' || row === 'RANGED';
+    return this.hasRange(row) || (isAgileRow && this.hasRange('AGILE'));
   }
 
   getBaseStrength() {
