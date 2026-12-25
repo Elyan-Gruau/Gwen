@@ -149,15 +149,13 @@ const GameView = ({
   const { player1, player2 } = gameMetadata.game;
   const opponentDeck = player1.userId === opponentUserId ? player1.deck : player2.deck;
   const opponentName = gameMetadata.usernames?.[opponentUserId] || opponentUserId || 'Opponent';
-  const currentUserElo = user?.elo ?? 0;
 
-  // Get ELO change from game end result
   const gameEndResult = gameMetadata.game.gameEndResult;
-  const eloChange =
-    currentUserId === gameEndResult?.player1_id
-      ? (gameEndResult?.player1_elo_change ?? 0)
-      : (gameEndResult?.player2_elo_change ?? 0);
-  const totalElo = currentUserElo + eloChange;
+  const isPlayer1 = currentUserId === gameEndResult?.player1_id;
+  const eloChange = isPlayer1
+    ? gameEndResult?.player1_elo_change
+    : gameEndResult?.player2_elo_change;
+  const totalElo = isPlayer1 ? gameEndResult?.player1_elo : gameEndResult?.player2_elo;
 
   // Get gem counts
   const currentPlayerGems =
@@ -178,7 +176,6 @@ const GameView = ({
           result={currentPlayerGameResult}
           opponentName={opponentName}
           eloChange={eloChange}
-          currentElo={currentUserElo}
           totalElo={totalElo}
           playerGemsLost={2 - currentPlayerGems}
           opponentGemsLost={2 - opponentGems}
