@@ -209,8 +209,10 @@ const models: TsoaRoute.Models = {
     type: {
       dataType: 'nestedObjectLiteral',
       nestedProperties: {
-        player2_elo_change: { dataType: 'double' },
-        player1_elo_change: { dataType: 'double' },
+        player2_elo: { dataType: 'double', required: true },
+        player1_elo: { dataType: 'double', required: true },
+        player2_elo_change: { dataType: 'double', required: true },
+        player1_elo_change: { dataType: 'double', required: true },
         winner_id: { dataType: 'string', required: true },
         player2_gems_lost: { dataType: 'double', required: true },
         player1_gems_lost: { dataType: 'double', required: true },

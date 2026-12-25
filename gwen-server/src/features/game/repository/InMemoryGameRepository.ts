@@ -35,12 +35,4 @@ export class InMemoryGameRepository implements GameRepository {
   async update(id: string, game: Partial<DBGame>): Promise<DBGame | null> {
     return this.games.update(id, { ...game, updated_at: new Date() });
   }
-
-  async markEloApplied(gameId: string): Promise<void> {
-    this.games.update(gameId, { elo_applied: true });
-  }
-
-  async hasEloBeenApplied(gameId: string): Promise<boolean> {
-    return this.games.findById(gameId)?.elo_applied ?? false;
-  }
 }

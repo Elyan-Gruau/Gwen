@@ -8,6 +8,4 @@ export interface GameRepository {
     options: { page: number; limit: number },
   ): Promise<{ content: DBGame[]; total: number }>;
   update(id: string, game: Partial<DBGame>): Promise<DBGame | null>;
-  markEloApplied(gameId: string): Promise<void>;
-  hasEloBeenApplied(gameId: string): Promise<boolean>;
 }

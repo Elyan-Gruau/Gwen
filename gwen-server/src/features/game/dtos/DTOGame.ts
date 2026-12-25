@@ -43,9 +43,11 @@ export type DTOGameEndResult = {
   player1_gems_lost: number;
   player2_gems_lost: number;
   winner_id: string;
-  /** TODO: Will be populated when Elo system is implemented */
-  player1_elo_change?: number;
-  player2_elo_change?: number;
+  player1_elo_change: number;
+  player2_elo_change: number;
+  /** ELO of the player once the game is counted */
+  player1_elo: number;
+  player2_elo: number;
 };
 
 export type DTOGameWithMetadata = {

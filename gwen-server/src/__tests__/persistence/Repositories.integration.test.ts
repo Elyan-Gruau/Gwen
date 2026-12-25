@@ -187,12 +187,11 @@ describe.each([
       const { games } = repositories;
       const id = idOf(await games.save(aGame('2026-01-01', { status: 'ACTIVE' })));
 
-      expect(await games.hasEloBeenApplied(id)).toBe(false);
-      await games.markEloApplied(id);
-      await games.update(id, { status: 'FINISHED', winner_id: 'alice' });
+      expect(await games.findById(id)).toMatchObject({ winner_id: null, elo_applied: false });
+      const result = { status: 'FINISHED', winner_id: 'alice', elo_applied: true } as const;
+      await games.update(id, result);
 
-      expect(await games.hasEloBeenApplied(id)).toBe(true);
-      expect(await games.findById(id)).toMatchObject({ status: 'FINISHED', winner_id: 'alice' });
+      expect(await games.findById(id)).toMatchObject(result);
       expect(await games.update(UNKNOWN_ID, { status: 'FINISHED' })).toBeNull();
     });
   });
