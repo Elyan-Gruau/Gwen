@@ -24,3 +24,9 @@
   font-style: italic;
 }
 
+.errorMessage {
+  margin-top: tokens.$spacing-md;
+  color: var(--color-text-light);
+  font-size: tokens.$font-size-md;
+  font-weight: tokens.$font-weight-bold;
+}
