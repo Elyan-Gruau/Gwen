@@ -48,10 +48,8 @@ const CardCollection = ({ faction, cards, onCardClick, selectedCardIds }: CardCo
     } else {
       // UnitCard
       if (active === 'HERO') return card.getIsHero();
-      if (active === 'MELEE') return card.getRanges().includes('MELEE');
-      if (active === 'RANGED') return card.getRanges().includes('RANGED');
-      if (active === 'SIEGE') return card.getRanges().includes('SIEGE');
-      return false;
+      if (active === 'WEATHER' || active === 'SPECIAL') return false;
+      return card.canBePlacedOn(active);
     }
   });
 

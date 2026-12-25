@@ -14,6 +14,8 @@ import {
 } from 'tsoa';
 import { UserFactionDeckService } from '../services/UserFactionDeckService.js';
 import { UserService } from '../services/UserService.js';
+import { FactionNotFoundException } from '../exceptions/FactionNotFoundException.js';
+import { InvalidDeckException } from '../exceptions/InvalidDeckException.js';
 import { UserNotFoundException } from '../exceptions/UserNotFoundException.js';
 import type {
   DTOUpdateUserFactionDeckRequest,
@@ -52,7 +54,10 @@ export class UserFactionDeckController extends Controller {
     try {
       const deck = await userFactionDeckService.getOrCreateUserFactionDeck(userId, factionId);
       return this.toDto(deck);
-    } catch {
+    } catch (error) {
+      if (error instanceof FactionNotFoundException) {
+        return this.throwHttpError(error.message, 404);
+      }
       return this.throwHttpError('Failed to fetch user faction deck', 500);
     }
   }
@@ -75,7 +80,8 @@ export class UserFactionDeckController extends Controller {
 
       const deckToUpdate: DBUserFactionDeck = {
         ...existingDeck,
-        leader_card_id: body.leaderCardId ?? existingDeck.leader_card_id,
+        leader_card_id:
+          body.leaderCardId === undefined ? existingDeck.leader_card_id : body.leaderCardId,
         unit_card_ids: body.unitCardIds ?? existingDeck.unit_card_ids,
         special_card_ids: body.specialCardIds ?? existingDeck.special_card_ids,
       };
@@ -83,6 +89,12 @@ export class UserFactionDeckController extends Controller {
       const result = await userFactionDeckService.updateUserFactionDeck(deckToUpdate);
       return this.toDto(result);
     } catch (error) {
+      if (error instanceof FactionNotFoundException) {
+        return this.throwHttpError(error.message, 404);
+      }
+      if (error instanceof InvalidDeckException) {
+        return this.throwHttpError(error.message, 400);
+      }
       console.error('Error updating user faction deck:', error);
       return this.throwHttpError('Failed to update user faction deck', 500);
     }

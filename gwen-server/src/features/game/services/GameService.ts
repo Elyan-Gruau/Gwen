@@ -37,16 +37,9 @@ export class GameService {
     return this.gameRepository.update(gameId, {
       status: 'FINISHED',
       winner_id: winnerId,
+      elo_applied: true,
       updated_at: new Date(),
     });
-  }
-
-  public async markEloApplied(gameId: string): Promise<void> {
-    return this.gameRepository.markEloApplied(gameId);
-  }
-
-  public async checkEloApplied(gameId: string): Promise<boolean> {
-    return this.gameRepository.hasEloBeenApplied(gameId);
   }
 
   public async getGameHistory(

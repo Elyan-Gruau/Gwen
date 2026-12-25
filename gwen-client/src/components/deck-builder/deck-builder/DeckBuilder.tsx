@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useImperativeHandle, useMemo, useState, type Ref } from 'react';
 import {
   Datapack,
   NeutralCard,
@@ -10,30 +9,50 @@ import {
 } from 'gwen-common';
 
 import { useAuthContext } from '../../../contexts/AuthContext';
+import { useDeckAutosave, type SaveStatus } from '../../../hooks/useDeckAutosave';
 import CardCollection from '../card-collection/CardCollection';
 import FactionLeaderSelector from '../faction-leader-selector/FactionLeaderSelector';
 import FactionSelector from '../faction-selector/FactionSelector';
 import FavoriteDeckToggle from './FavoriteDeckToggle';
 import styles from './DeckBuilder.module.scss';
-import { useGetOrCreateUserFactionDeck, useUpdateUserFactionDeck } from 'gwen-generated-api';
+import { useGetOrCreateUserFactionDeck } from 'gwen-generated-api';
 import { fromDTOtoModel } from './UserFactionDeckMapper';
 import Spinner from '../../spinner/Spinner';
 
-const AUTOSAVE_DELAY_MS = 1000; // 1 second debounce
+const SAVE_STATUS_LABELS: Record<SaveStatus, string> = {
+  SAVED: 'Saved',
+  SAVING: 'Saving...',
+  NOT_SAVED: 'Not saved',
+};
+
+const SAVE_STATUS_STYLES: Record<SaveStatus, string> = {
+  SAVED: styles.saved,
+  SAVING: styles.saving,
+  NOT_SAVED: styles.notSaved,
+};
+
+export type DeckBuilderHandle = {
+  saveNow: () => Promise<boolean>;
+};
 
 interface DeckBuilderProps {
+  ref?: Ref<DeckBuilderHandle>;
   onDeckValidityChange?: (isValid: boolean) => void;
   onDeckIdChange?: (deckId: string) => void;
+  onSaveStatusChange?: (status: SaveStatus) => void;
 }
 
 // DeckBuilder component
-const DeckBuilder = ({ onDeckValidityChange, onDeckIdChange }: DeckBuilderProps = {}) => {
-  const queryClient = useQueryClient();
+const DeckBuilder = ({
+  ref,
+  onDeckValidityChange,
+  onDeckIdChange,
+  onSaveStatusChange,
+}: DeckBuilderProps) => {
   const { user } = useAuthContext();
-  const { mutate: updateDeck, isPending: isUpdating } = useUpdateUserFactionDeck();
-  const autosaveTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [isSavingIndicator, setIsSavingIndicator] = useState(false);
-  const [hasUserEditedDeck, setHasUserEditedDeck] = useState(false);
+  const { saveStatus, saveNow, saveSoon, getUnsavedDeck } = useDeckAutosave(user?.id ?? '');
+
+  useImperativeHandle(ref, () => ({ saveNow }), [saveNow]);
 
   const datapack = useMemo(() => new Datapack(THE_WITCHER_DATAPACK), []);
   const factions = datapack.getFactions();
@@ -55,15 +74,13 @@ const DeckBuilder = ({ onDeckValidityChange, onDeckIdChange }: DeckBuilderProps 
 
   useEffect(() => {
     if (loadedDeckData && !isLoading) {
-      // Chargement depuis l'API → ne pas marquer le deck comme modifié par l'utilisateur
-      setUserDeck(fromDTOtoModel(faction, loadedDeckData));
-      setHasUserEditedDeck(false);
+      setUserDeck(getUnsavedDeck(faction.getId()) ?? fromDTOtoModel(faction, loadedDeckData));
       // Notify parent of the faction ID (not the deck ID)
       if (onDeckIdChange) {
         onDeckIdChange(faction.getId());
       }
     }
-  }, [loadedDeckData, isLoading, faction, onDeckIdChange]);
+  }, [loadedDeckData, isLoading, faction, onDeckIdChange, getUnsavedDeck]);
 
   const unitCount = userDeck.getNumberOfUnits();
   const specialCount = userDeck.getSpecialCards().length;
@@ -73,81 +90,25 @@ const DeckBuilder = ({ onDeckValidityChange, onDeckIdChange }: DeckBuilderProps 
   const rowDist = userDeck.getRowDistribution();
   const totalUnitsForBar = unitCount || 1;
 
-  const performAutosave = useCallback(() => {
-    if (!user || !userDeck) {
-      return;
-    }
-
-    const unitCardIds = userDeck.getUnitCards().map((c) => c.getId());
-    const leaderCardId = userDeck.getLeader()?.getId() || null;
-    const specialCardIds = userDeck.getSpecialCards().map((c) => c.getId());
-
-    console.log('Autosaving deck:', {
-      unitCardIds,
-      leaderCardId,
-      specialCardIds,
-      firstUnitId: unitCardIds[0],
-      totalUnits: unitCardIds.length,
-    });
-
-    setIsSavingIndicator(true);
-    updateDeck({
-      userId: user.id,
-      factionId: faction.getId(),
-      data: {
-        unitCardIds,
-        leaderCardId,
-        specialCardIds,
-      },
-    });
-    // Reset indicator after a short delay
-    setTimeout(() => {
-      setIsSavingIndicator(false);
-    }, 500);
-  }, [user, userDeck, faction, updateDeck]);
-
-  // Debounced autosave effect
-  useEffect(() => {
-    if (!user?.id || !hasUserEditedDeck) return;
-
-    // Clear existing timer
-    if (autosaveTimerRef.current) {
-      clearTimeout(autosaveTimerRef.current);
-    }
-
-    // Set new timer for autosave
-    autosaveTimerRef.current = setTimeout(() => {
-      performAutosave();
-      setHasUserEditedDeck(false);
-    }, AUTOSAVE_DELAY_MS);
-
-    // Cleanup on unmount or when dependencies change
-    return () => {
-      if (autosaveTimerRef.current) {
-        clearTimeout(autosaveTimerRef.current);
-      }
-    };
-  }, [userDeck, hasUserEditedDeck, performAutosave, user?.id]);
-
   // Notify parent component when deck validity changes
   useEffect(() => {
     if (onDeckValidityChange) {
-      const isValid =
-        userDeck.getLeader() !== null &&
-        userDeck.getUnitCards().length >= 25 &&
-        userDeck.getSpecialCards().length <= 10;
       onDeckValidityChange(isValid);
     }
-  }, [userDeck, onDeckValidityChange]);
+  }, [isValid, onDeckValidityChange]);
+
+  useEffect(() => {
+    onSaveStatusChange?.(saveStatus);
+  }, [saveStatus, onSaveStatusChange]);
+
+  const editDeck = (deck: UserFactionDeck) => {
+    setUserDeck(deck);
+    saveSoon(deck);
+  };
 
   const handleFactionChange = (index: number) => {
+    void saveNow();
     setSelectedFactionIndex(index);
-    setHasUserEditedDeck(false);
-    // Invalidate the previous faction's deck query to force a fresh fetch
-    // This ensures the new faction's deck data is fetched immediately
-    void queryClient.invalidateQueries({
-      queryKey: ['getOrCreateUserFactionDeck'],
-    });
     // Reset to a new empty deck for the faction (temporary until data loads)
     setUserDeck(new UserFactionDeck(factions[index]));
   };
@@ -179,8 +140,7 @@ const DeckBuilder = ({ onDeckValidityChange, onDeckIdChange }: DeckBuilderProps 
     } else {
       next.addUnitCard(card);
     }
-    setUserDeck(next);
-    setHasUserEditedDeck(true);
+    editDeck(next);
   };
 
   const handleRemoveCard = (card: UnitCard | NeutralCard) => {
@@ -193,8 +153,7 @@ const DeckBuilder = ({ onDeckValidityChange, onDeckIdChange }: DeckBuilderProps 
     } else {
       next.removeUnitCard(card.getId());
     }
-    setUserDeck(next);
-    setHasUserEditedDeck(true);
+    editDeck(next);
   };
 
   return (
@@ -222,8 +181,7 @@ const DeckBuilder = ({ onDeckValidityChange, onDeckIdChange }: DeckBuilderProps 
               userDeck.getUnitCards().forEach((c) => next.addUnitCard(c));
               userDeck.getSpecialCards().forEach((c) => next.addSpecialCard(c));
               next.setLeader(leader);
-              setUserDeck(next);
-              setHasUserEditedDeck(true);
+              editDeck(next);
             }}
           />
 
@@ -284,9 +242,10 @@ const DeckBuilder = ({ onDeckValidityChange, onDeckIdChange }: DeckBuilderProps 
               {isValid ? 'Valid deck' : 'Invalid deck'}
             </span>
             <span
-              className={`${styles.autoSaveStatus} ${isSavingIndicator || isUpdating ? styles.saving : styles.saved}`}
+              role="status"
+              className={`${styles.autoSaveStatus} ${SAVE_STATUS_STYLES[saveStatus]}`}
             >
-              {isSavingIndicator || isUpdating ? 'Saving...' : 'Saved'}
+              {SAVE_STATUS_LABELS[saveStatus]}
             </span>
           </div>
         </div>

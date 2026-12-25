@@ -22,8 +22,10 @@ import { GameManager } from '../../features/game/services/GameManager';
 import { GameService } from '../../features/game/services/GameService';
 import { RegisterRoutes } from '../../generated/routes';
 
-const [faction] = new Datapack(THE_WITCHER_DATAPACK).getFactions();
-const FACTION_ID = faction.getId();
+const FACTION_ID = 'monsters';
+const faction = new Datapack(THE_WITCHER_DATAPACK)
+  .getFactions()
+  .find((candidate) => candidate.getId() === FACTION_ID)!;
 const meleeUnits = faction
   .getPlayableCards()
   .filter((card): card is UnitCard => card instanceof UnitCard && card.hasRange('MELEE'));
@@ -65,9 +67,7 @@ describe('Access control', () => {
     await deckService.updateUserFactionDeck({
       ...deck,
       leader_card_id: faction.getLeaders()[0].getId(),
-      unit_card_ids: Array.from({ length: 25 }, (_, index) =>
-        meleeUnits[index % meleeUnits.length].getId(),
-      ),
+      unit_card_ids: meleeUnits.slice(0, 25).map((card) => card.getId()),
     });
     return GameManager.getInstance().initializePlayer(user.id, FACTION_ID);
   };

@@ -14,25 +14,25 @@ import {
 } from 'tsoa';
 import { GameService } from '../services/GameService.js';
 import { GameManager, GameWithMetadata } from '../services/GameManager.js';
-import { EloService } from '../services/EloService.js';
+import { GameResultService } from '../services/GameResultService.js';
 import { getRepositories } from '../../../persistence/repositories.js';
 
 import type {
   DTOGame,
   DTOGameWithMetadata,
-  DTORoundEndResult,
   DTOGameEndResult,
   DTOPlaceCardRequest,
   DTOGameHistoryEntry,
   DTOGameHistoryPage,
   DTOGameHistoryResult,
 } from '../dtos/DTOGame.js';
-import { TURN_DURATION_SECONDS } from 'gwen-common';
+import { GameResult, INITIAL_GEMS, TURN_DURATION_SECONDS } from 'gwen-common';
 import type { DBGame } from '../model/DBGame.js';
 import type { AuthenticatedRequest } from '../../../config/authentication.js';
 import { GameMapper } from '../mappers/GameMapper';
 
 const gameService = new GameService();
+const gameResultService = new GameResultService(gameService);
 
 @Route('games')
 @Tags('Games')
@@ -245,19 +245,8 @@ export class GameController extends Controller {
       const { userId } = request.user;
       const gameManager = GameManager.getInstance();
       const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
-      const { game, metadata } = gameWithMetadata;
 
-      // Resign in-memory game
-      game.resign(userId);
-
-      // Determine the opponent
-      const opponentId =
-        game.getPlayer1().getUserId() === userId
-          ? game.getPlayer2().getUserId()
-          : game.getPlayer1().getUserId();
-
-      // Database
-      await gameService.finishGame(metadata._id?.toString() || '', opponentId);
+      gameWithMetadata.game.resign(userId);
 
       return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
     } catch (error) {
@@ -345,109 +334,45 @@ export class GameController extends Controller {
     const player1Id = game.getPlayer1().getUserId();
     const player2Id = game.getPlayer2().getUserId();
 
-    const player1User = await getRepositories().users.findById(player1Id);
-    const player2User = await getRepositories().users.findById(player2Id);
+    const [player1User, player2User] = await Promise.all([
+      getRepositories().users.findById(player1Id),
+      getRepositories().users.findById(player2Id),
+    ]);
 
     const usernames: Record<string, string> = {
       [player1Id]: player1User?.username || player1Id,
       [player2Id]: player2User?.username || player2Id,
     };
 
-    // Build round end result if a round just ended
-    let lastRoundResult: DTORoundEndResult | undefined;
-    const p1RoundResult = game.getLastRoundResult(player1Id);
-    const p2RoundResult = game.getLastRoundResult(player2Id);
-
-    if (p1RoundResult && p2RoundResult) {
-      lastRoundResult = {
-        round: game.getCurrentRound(),
-        player1_result: p1RoundResult,
-        player2_result: p2RoundResult,
-        player1_score: game.getPlayer1Rows().getScore(),
-        player2_score: game.getPlayer2Rows().getScore(),
-        player1_gems: game.getPlayer1().getGems(),
-        player2_gems: game.getPlayer2().getGems(),
-      };
-    }
-
-    // Build game end result if game has ended
-    let gameEndResult: DTOGameEndResult | undefined;
-    const p1GameResult = game.getGameResult(player1Id);
-    const p2GameResult = game.getGameResult(player2Id);
-
-    if (p1GameResult && p2GameResult) {
-      const p1Gems = game.getPlayer1().getGems();
-      const p2Gems = game.getPlayer2().getGems();
-      // Initial gems were 2, so gems lost = 2 - current gems
-      const p1GemsLost = 2 - p1Gems;
-      const p2GemsLost = 2 - p2Gems;
-
-      // Get the game ID for checking if ELO has already been applied
-      const gameId = metadata._id?.toString() || '';
-
-      // Check if ELO has already been applied to this game
-      const eloAlreadyApplied = await gameService.checkEloApplied(gameId);
-
-      let p1EloChange: number;
-      let p2EloChange: number;
-
-      if (!eloAlreadyApplied) {
-        // Calculate ELO changes
-        const p1CurrentElo = player1User?.elo ?? 1200;
-        const p2CurrentElo = player2User?.elo ?? 1200;
-
-        p1EloChange = EloService.calculateEloChange(p1CurrentElo, p2CurrentElo, p1GameResult);
-        p2EloChange = EloService.calculateEloChange(p2CurrentElo, p1CurrentElo, p2GameResult);
-
-        // Update user ELO in database
-        const p1NewElo = EloService.getNewElo(p1CurrentElo, p1EloChange);
-        const p2NewElo = EloService.getNewElo(p2CurrentElo, p2EloChange);
-
-        if (player1User) {
-          await getRepositories().users.updateElo(player1Id, p1NewElo);
-        }
-        if (player2User) {
-          await getRepositories().users.updateElo(player2Id, p2NewElo);
-        }
-
-        // Save winner to database
-        const winnerId =
-          p1GameResult === 'WIN' ? player1Id : p2GameResult === 'WIN' ? player2Id : '';
-        await gameService.finishGame(gameId, winnerId);
-
-        // Mark ELO as applied
-        await gameService.markEloApplied(gameId);
-      } else {
-        // ELO already applied - recalculate for display only (don't update DB)
-        const p1CurrentElo = player1User?.elo ?? 1200;
-        const p2CurrentElo = player2User?.elo ?? 1200;
-        // Subtract back the previously applied changes to get the original values
-        // This ensures consistent display
-        p1EloChange = EloService.calculateEloChange(p1CurrentElo, p2CurrentElo, p1GameResult);
-        p2EloChange = EloService.calculateEloChange(p2CurrentElo, p1CurrentElo, p2GameResult);
-      }
-
-      gameEndResult = {
-        player1_id: player1Id,
-        player2_id: player2Id,
-        player1_result: p1GameResult,
-        player2_result: p2GameResult,
-        player1_gems_lost: p1GemsLost,
-        player2_gems_lost: p2GemsLost,
-        winner_id: p1GameResult === 'WIN' ? player1Id : p2GameResult === 'WIN' ? player2Id : '',
-        player1_elo_change: p1EloChange,
-        player2_elo_change: p2EloChange,
-      };
-    }
-
     return {
       metadata: this.toDto(metadata),
       game: {
         ...GameMapper.toDTO(game, viewerId),
-        lastRoundResult: lastRoundResult || null,
-        gameEndResult: gameEndResult || null,
+        lastRoundResult: GameMapper.toRoundEndResult(game),
+        gameEndResult: game.isGameEnded() ? await this.toGameEndResult(gameWithMetadata) : null,
       },
       usernames,
+    };
+  }
+
+  private async toGameEndResult(endedGame: GameWithMetadata): Promise<DTOGameEndResult> {
+    const { game } = endedGame;
+    const player1Id = game.getPlayer1().getUserId();
+    const player2Id = game.getPlayer2().getUserId();
+    const eloByUserId = await gameResultService.saveOnce(endedGame);
+
+    return {
+      player1_id: player1Id,
+      player2_id: player2Id,
+      player1_result: game.getGameResult(player1Id) ?? GameResult.DRAW,
+      player2_result: game.getGameResult(player2Id) ?? GameResult.DRAW,
+      player1_gems_lost: INITIAL_GEMS - game.getPlayer1().getGems(),
+      player2_gems_lost: INITIAL_GEMS - game.getPlayer2().getGems(),
+      winner_id: game.getWinnerId() ?? '',
+      player1_elo_change: eloByUserId[player1Id].change,
+      player2_elo_change: eloByUserId[player2Id].change,
+      player1_elo: eloByUserId[player1Id].elo,
+      player2_elo: eloByUserId[player2Id].elo,
     };
   }
 

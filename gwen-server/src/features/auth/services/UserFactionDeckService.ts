@@ -1,23 +1,52 @@
+import { GwenConfig, UserFactionDeck, type Faction } from 'gwen-common';
 import { getRepositories } from '../../../persistence/repositories.js';
 import type { UserFactionDeckRepository } from '../repository/UserFactionDeckRepository.js';
 import type { DBUserFactionDeck } from '../model/DBUserFactionDeck.js';
+import { FactionNotFoundException } from '../exceptions/FactionNotFoundException.js';
+import { InvalidDeckException } from '../exceptions/InvalidDeckException.js';
 
-const DECK_RULES = {
-  MAX_SPECIAL_CARDS: 10,
-  MIN_UNIT_CARDS: 25,
-  LEADER_CARDS: 1,
-} as const;
+const findFaction = (factionId: string): Faction => {
+  const factions = GwenConfig.getCurrentDatapack().getFactions();
+  const faction = factions.find((candidate) => candidate.getId() === factionId);
+  if (!faction) {
+    throw new FactionNotFoundException(factionId);
+  }
+  return faction;
+};
 
-/**
- *  Checks if a given deck is valid based on the defined rules:
- */
-function isValidDeck(deck: DBUserFactionDeck): boolean {
-  return (
-    deck.leader_card_id !== null &&
-    deck.unit_card_ids.length >= DECK_RULES.MIN_UNIT_CARDS &&
-    deck.special_card_ids.length <= DECK_RULES.MAX_SPECIAL_CARDS
-  );
-}
+const findCard = <T extends { getId(): string }>(cards: T[], cardId: string): T => {
+  const card = cards.find((candidate) => candidate.getId() === cardId);
+  if (!card) {
+    throw new InvalidDeckException(cardId);
+  }
+  return card;
+};
+
+const buildDeck = (savedDeck: DBUserFactionDeck): UserFactionDeck => {
+  const faction = findFaction(savedDeck.faction_id);
+  const deck = new UserFactionDeck(faction);
+
+  if (savedDeck.leader_card_id !== null) {
+    deck.setLeader(findCard(faction.getLeaders(), savedDeck.leader_card_id));
+  }
+  for (const cardId of savedDeck.unit_card_ids) {
+    const result = deck.addUnitCard(findCard(faction.getUnits(), cardId));
+    if (result !== 'ADDED') throw new InvalidDeckException(cardId);
+  }
+  for (const cardId of savedDeck.special_card_ids) {
+    const result = deck.addSpecialCard(findCard(faction.getNeutrals(), cardId));
+    if (result !== 'ADDED') throw new InvalidDeckException(cardId);
+  }
+  return deck;
+};
+
+const isPlayable = (savedDeck: DBUserFactionDeck): boolean => {
+  try {
+    return buildDeck(savedDeck).isValid();
+  } catch {
+    return false;
+  }
+};
 
 export class UserFactionDeckService {
   private get repository(): UserFactionDeckRepository {
@@ -34,6 +63,8 @@ export class UserFactionDeckService {
     if (existingDeck) {
       return existingDeck;
     }
+
+    findFaction(factionId);
 
     // Create empty deck if it doesn't exist
     const newDeck: DBUserFactionDeck = {
@@ -52,8 +83,7 @@ export class UserFactionDeckService {
   }
 
   async updateUserFactionDeck(deck: DBUserFactionDeck): Promise<DBUserFactionDeck> {
-    deck.is_valid = isValidDeck(deck);
-    return this.repository.update(deck);
+    return this.repository.update({ ...deck, is_valid: buildDeck(deck).isValid() });
   }
 
   async deleteUserFactionDeck(userId: string, factionId: string): Promise<boolean> {
@@ -66,6 +96,6 @@ export class UserFactionDeckService {
 
   async hasValidDeck(userId: string, factionId: string): Promise<boolean> {
     const deck = await this.repository.findByUserIdAndFactionId(userId, factionId);
-    return deck !== null && isValidDeck(deck);
+    return deck !== null && isPlayable(deck);
   }
 }

@@ -35,15 +35,6 @@ export class MongoGameRepository implements GameRepository {
       .exec();
   }
 
-  async markEloApplied(gameId: string): Promise<void> {
-    await GameModel.findByIdAndUpdate(gameId, { elo_applied: true }).exec();
-  }
-
-  async hasEloBeenApplied(gameId: string): Promise<boolean> {
-    const game = await GameModel.findById(gameId).lean().exec();
-    return game?.elo_applied ?? false;
-  }
-
   async findByPlayerId(
     playerId: string,
     options: { page: number; limit: number },

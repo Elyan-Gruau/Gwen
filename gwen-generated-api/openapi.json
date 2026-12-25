@@ -273,14 +273,22 @@
 			},
 			"DTOGameEndResult": {
 				"properties": {
+					"player2_elo": {
+						"type": "number",
+						"format": "double"
+					},
+					"player1_elo": {
+						"type": "number",
+						"format": "double",
+						"description": "ELO of the player once the game is counted"
+					},
 					"player2_elo_change": {
 						"type": "number",
 						"format": "double"
 					},
 					"player1_elo_change": {
 						"type": "number",
-						"format": "double",
-						"description": "TODO: Will be populated when Elo system is implemented"
+						"format": "double"
 					},
 					"winner_id": {
 						"type": "string"
@@ -307,6 +315,10 @@
 					}
 				},
 				"required": [
+					"player2_elo",
+					"player1_elo",
+					"player2_elo_change",
+					"player1_elo_change",
 					"winner_id",
 					"player2_gems_lost",
 					"player1_gems_lost",

@@ -187,6 +187,11 @@
   color: #2ea84a;
 }
 
+.notSaved {
+  background: rgba(224, 62, 62, 0.2);
+  border: 1px solid #e03e3e;
+  color: var(--color-text-light);
+}
 .saving {
   background: rgba(66, 153, 225, 0.2);
   border: 1px solid #4299e1;

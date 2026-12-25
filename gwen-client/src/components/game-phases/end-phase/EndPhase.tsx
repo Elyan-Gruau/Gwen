@@ -19,9 +19,7 @@ export type EndPhaseProps = {
   onRoundEndComplete?: () => void;
   /** For game end: ELO change (can be negative) */
   eloChange?: number;
-  /** For game end: Current ELO before game */
-  currentElo?: number;
-  /** For game end: Total ELO after game (current + change) */
+  /** For game end: ELO after the game */
   totalElo?: number;
   /** For game end: opponent name */
   opponentName?: string;

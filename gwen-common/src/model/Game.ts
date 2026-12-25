@@ -17,6 +17,8 @@ export class Game {
   private roundsWonBy: Map<string, number>; // userId -> rounds won
   private lastRoundResult: Map<string, GameResult>; // userId -> their result (WIN/LOSS/DRAW)
   private lastRoundWinnerId: string | null; // userId of who won last round (null if draw)
+  private lastRoundNumber: number | null;
+  private lastRoundScores: Map<string, number>;
   private gameResult: Map<string, GameResult> | null; // null until game ends, then userId -> result
   private currentPlayerTurnUserId: string | null; // null until round starts, then alternates
   private turnStartedAt: Date | null; // when the current player's turn began
@@ -36,6 +38,8 @@ export class Game {
     ]);
     this.lastRoundResult = new Map();
     this.lastRoundWinnerId = null;
+    this.lastRoundNumber = null;
+    this.lastRoundScores = new Map();
     this.gameResult = null;
     this.currentPlayerTurnUserId = null;
     this.turnStartedAt = null;
@@ -99,6 +103,14 @@ export class Game {
     return this.lastRoundWinnerId;
   }
 
+  getLastRoundNumber(): number | null {
+    return this.lastRoundNumber;
+  }
+
+  getLastRoundScore(userId: string): number {
+    return this.lastRoundScores.get(userId) ?? 0;
+  }
+
   /**
    * Restore round result from DTO (used when reconstructing game state from server)
    */
@@ -143,6 +155,13 @@ export class Game {
   getGameResult(userId: string): GameResult | null {
     if (!this.gameResult) return null;
     return this.gameResult.get(userId) || null;
+  }
+
+  getWinnerId(): string | null {
+    const winner = this.getPlayers().find(
+      (player) => this.getGameResult(player.getUserId()) === GameResult.WIN,
+    );
+    return winner?.getUserId() ?? null;
   }
 
   /**
@@ -248,6 +267,7 @@ export class Game {
     // Reset pass status for new round
     this.player1.resetPass();
     this.player2.resetPass();
+    this.getPlayers().forEach((player) => this.autoPassIfNoCards(player.getUserId()));
   }
 
   /**
@@ -418,6 +438,12 @@ export class Game {
     const p1Score = this.player1Rows.updateScore();
     const p2Score = this.player2Rows.updateScore();
 
+    this.lastRoundNumber = this.currentRound;
+    this.lastRoundScores = new Map([
+      [this.player1.getUserId(), p1Score],
+      [this.player2.getUserId(), p2Score],
+    ]);
+
     let p1Result: GameResult;
     let p2Result: GameResult;
 
@@ -573,6 +599,8 @@ export class Game {
       [this.player2.getUserId(), 0],
     ]);
     this.lastRoundResult.clear();
+    this.lastRoundNumber = null;
+    this.lastRoundScores.clear();
     this.gameResult = null;
     this.currentPlayerTurnUserId = null;
     this.lastCardsPlayedByUserId.set(this.player1.getUserId(), []);
