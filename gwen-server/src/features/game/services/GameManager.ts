@@ -2,15 +2,12 @@ import { Game, Player, Deck, GwenConfig, shuffle } from 'gwen-common';
 import type { DBGame } from '../model/DBGame';
 import { GameNotFoundException } from '../exceptions/GameNotFoundException.js';
 import type { UserFactionDeckService } from '../../auth/services/UserFactionDeckService.js';
-
-export type GameWithMetadata = {
-  metadata: DBGame;
-  game: Game;
-};
+import { ActiveGame } from './ActiveGame.js';
+import { ActiveGameStore } from './ActiveGameStore.js';
 
 export class GameManager {
   private static instance: GameManager;
-  private activeGames: Map<string, GameWithMetadata> = new Map();
+  private readonly activeGames = new ActiveGameStore();
   private userFactionDeckService: UserFactionDeckService | null = null;
 
   private constructor() {}
@@ -34,33 +31,31 @@ export class GameManager {
     return maybeFactionDeckService;
   }
 
-  public findActiveGameOfPlayer(gameId: string, userId: string): GameWithMetadata | undefined {
-    const activeGame = this.activeGames.get(gameId);
-    const isPlayer = activeGame?.game.getPlayers().some((p) => p.getUserId() === userId);
-    return isPlayer ? activeGame : undefined;
+  public async findActiveGameOfPlayer(
+    gameId: string,
+    userId: string,
+  ): Promise<ActiveGame | undefined> {
+    const activeGame = await this.activeGames.find(gameId);
+    return activeGame?.hasPlayer(userId) ? activeGame : undefined;
   }
 
-  public getActiveGameOfPlayer(gameId: string, userId: string): GameWithMetadata {
-    const activeGame = this.findActiveGameOfPlayer(gameId, userId);
+  public async getActiveGameOfPlayer(gameId: string, userId: string): Promise<ActiveGame> {
+    const activeGame = await this.findActiveGameOfPlayer(gameId, userId);
     if (!activeGame) {
       throw new GameNotFoundException(gameId);
     }
     return activeGame;
   }
 
-  public activateGame(game: DBGame, player1: Player, player2: Player): Game {
+  public async activateGame(game: DBGame, player1: Player, player2: Player): Promise<ActiveGame> {
     if (!game._id) {
       throw new Error('Game must have an _id to be activated');
     }
 
-    const gameObj = new Game(player1, player2);
-
-    this.activeGames.set(game._id.toString(), {
-      metadata: game,
-      game: gameObj,
-    });
-
-    return gameObj;
+    const activeGame = new ActiveGame(game, new Game(player1, player2));
+    this.activeGames.add(game._id.toString(), activeGame);
+    await activeGame.save();
+    return activeGame;
   }
 
   async initializePlayer(playerId: string, selected_faction_id: string): Promise<Player> {

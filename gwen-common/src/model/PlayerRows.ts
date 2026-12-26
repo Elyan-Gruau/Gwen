@@ -1,5 +1,7 @@
 import { Row } from './Row';
 import type { RangeType } from '../types/RangeType';
+import type { UnitCard } from './cards/UnitCard';
+import type { DatapackCardIndex } from './DatapackCardIndex';
 
 export class PlayerRows {
   private readonly userId: string;
@@ -10,6 +12,29 @@ export class PlayerRows {
     this.userId = userId;
     this.score = 0;
     this.rows = [new Row('MELEE'), new Row('RANGED'), new Row('SIEGE')];
+  }
+
+  static fromSnapshot(
+    userId: string,
+    cardIdsByRange: Record<RangeType, string[]>,
+    cardIndex: DatapackCardIndex,
+  ): PlayerRows {
+    const playerRows = new PlayerRows(userId);
+    playerRows.rows.forEach((row) => {
+      cardIdsByRange[row.getRange()].forEach((cardId) => {
+        row.addCard(cardIndex.findPlayableCardById(cardId) as UnitCard);
+      });
+    });
+    playerRows.updateScore();
+    return playerRows;
+  }
+
+  toSnapshot(): Record<RangeType, string[]> {
+    const cardIdsOf = (range: RangeType) =>
+      this.getRow(range)
+        .getCards()
+        .map((card) => card.getId());
+    return { MELEE: cardIdsOf('MELEE'), RANGED: cardIdsOf('RANGED'), SIEGE: cardIdsOf('SIEGE') };
   }
 
   updateScore(): number {

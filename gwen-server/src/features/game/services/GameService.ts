@@ -1,6 +1,6 @@
 import { getRepositories } from '../../../persistence/repositories.js';
 import type { GameRepository } from '../repository/GameRepository.js';
-import type { DBGame } from '../model/DBGame.js';
+import type { DBGame, EloByUserId } from '../model/DBGame.js';
 
 export class GameService {
   private get gameRepository(): GameRepository {
@@ -33,13 +33,21 @@ export class GameService {
     return this.gameRepository.findById(gameId);
   }
 
-  public async finishGame(gameId: string, winnerId: string): Promise<DBGame | null> {
+  public async finishGame(
+    gameId: string,
+    winnerId: string,
+    eloByUserId: EloByUserId,
+  ): Promise<DBGame | null> {
     return this.gameRepository.update(gameId, {
       status: 'FINISHED',
       winner_id: winnerId,
-      elo_applied: true,
+      elo_by_user_id: eloByUserId,
       updated_at: new Date(),
     });
+  }
+
+  public async markEloAsApplied(gameId: string): Promise<DBGame | null> {
+    return this.gameRepository.update(gameId, { elo_applied: true });
   }
 
   public async getGameHistory(
