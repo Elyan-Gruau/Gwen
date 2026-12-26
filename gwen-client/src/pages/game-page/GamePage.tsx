@@ -25,6 +25,7 @@ const GamePage = () => {
   const {
     data: game,
     isLoading,
+    dataUpdatedAt,
     refetch,
   } = useGetGameWithMetadataById(gameId!, {
     query: {
@@ -32,30 +33,26 @@ const GamePage = () => {
     },
   });
 
-  const { mutate: startRound } = useStartRound({ mutation: { retry: START_ROUND_RETRIES } });
+  const { mutate: startRound, isPending: isStartingRound } = useStartRound({
+    mutation: { retry: START_ROUND_RETRIES, onSuccess: () => refetch() },
+  });
 
   const phase = game?.game.phase;
   const lastRound = game?.game.lastRoundResult?.round ?? null;
   const isWaitingForFirstRound = phase === 'WAITING_FOR_PLAYERS' || phase === 'FLIP_COIN';
   const showRoundEnd = phase === 'REDRAW' && dismissedRound !== lastRound;
   const showGameEnd = phase === 'END';
+  const isReadyForRound = isWaitingForFirstRound || (phase === 'REDRAW' && !showRoundEnd);
 
   useGameSounds(game, user?.id);
 
-  const startRoundAndRefresh = useCallback(() => {
-    startRound({ gameId: gameId! }, { onSuccess: () => void refetch() });
-  }, [gameId, startRound, refetch]);
-
   useEffect(() => {
-    if (isWaitingForFirstRound) {
-      startRoundAndRefresh();
+    if (isReadyForRound && !isStartingRound) {
+      startRound({ gameId: gameId! });
     }
-  }, [isWaitingForFirstRound, startRoundAndRefresh]);
+  }, [isReadyForRound, isStartingRound, dataUpdatedAt, startRound, gameId]);
 
-  const dismissRoundEndAndStartNextRound = useCallback(() => {
-    setDismissedRound(lastRound);
-    startRoundAndRefresh();
-  }, [lastRound, startRoundAndRefresh]);
+  const dismissRoundEnd = useCallback(() => setDismissedRound(lastRound), [lastRound]);
 
   useEffect(() => {
     // Clear selected card when it's not your turn
@@ -87,7 +84,7 @@ const GamePage = () => {
         gameId={gameId!}
         refetchGame={refetch}
         showRoundEnd={showRoundEnd}
-        onRoundEndComplete={dismissRoundEndAndStartNextRound}
+        onRoundEndComplete={dismissRoundEnd}
         showGameEnd={showGameEnd}
       />
     </div>
