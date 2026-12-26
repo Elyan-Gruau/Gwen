@@ -1,5 +1,5 @@
 import { Datapack, Deck, Game, Player, THE_WITCHER_DATAPACK } from 'gwen-common';
-import type { GameWithMetadata } from '../../features/game/services/GameManager';
+import type { DBGame } from '../../features/game/model/DBGame';
 import { GameResultService } from '../../features/game/services/GameResultService';
 import { GameService } from '../../features/game/services/GameService';
 import { getRepositories, switchToInMemoryRepositories } from '../../persistence/repositories';
@@ -22,11 +22,17 @@ describe('GameResultService', () => {
   let service: GameResultService;
   let winnerId: string;
   let loserId: string;
-  let endedGame: GameWithMetadata;
+  let endedGame: { metadata: DBGame; game: Game };
 
   const savedElo = async () => {
     const { users } = getRepositories();
     return [(await users.findById(winnerId))?.elo, (await users.findById(loserId))?.elo];
+  };
+
+  const reloadAfterRestart = async () => {
+    service = new GameResultService(gameService);
+    const metadata = await gameService.getGame(endedGame.metadata._id!.toString());
+    endedGame = { ...endedGame, metadata: metadata! };
   };
 
   beforeEach(async () => {
@@ -68,6 +74,31 @@ describe('GameResultService', () => {
       winner_id: winnerId,
       elo_applied: true,
     });
+  });
+
+  it('should give the same ELO after a restart without counting the game again', async () => {
+    const result = await service.saveOnce(endedGame);
+    await getRepositories().users.updateElo(winnerId, 1300);
+
+    await reloadAfterRestart();
+
+    expect(await service.saveOnce(endedGame)).toEqual(result);
+    expect(await savedElo()).toEqual([1300, 1184]);
+  });
+
+  it('should finish counting a game when the server stopped halfway', async () => {
+    const { users } = getRepositories();
+    const updateElo = users.updateElo.bind(users);
+    jest
+      .spyOn(users, 'updateElo')
+      .mockImplementationOnce(updateElo)
+      .mockRejectedValueOnce(databaseError);
+    await expect(service.saveOnce(endedGame)).rejects.toBe(databaseError);
+
+    await reloadAfterRestart();
+    await service.saveOnce(endedGame);
+
+    expect(await savedElo()).toEqual([1216, 1184]);
   });
 
   it('should not count a game twice when the database fails halfway', async () => {
