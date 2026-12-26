@@ -6,6 +6,9 @@ on:
       - master
     paths-ignore:
       - '**.md'
+  pull_request:
+    paths-ignore:
+      - '**.md'
 
 jobs:
   ci:
@@ -34,6 +37,9 @@ jobs:
       - name: Check format (Prettier)
         run: npm run format:check
       
+      - name: Lint
+        run: npm run lint
+
       - name: Type checking
         run: npm run typecheck
       
@@ -42,5 +48,4 @@ jobs:
       
       - name: Run tests
         run: npm run test
-        continue-on-error: true
 
