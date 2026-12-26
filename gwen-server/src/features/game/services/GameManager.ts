@@ -1,5 +1,6 @@
 import { Game, Player, Deck, GwenConfig, shuffle } from 'gwen-common';
 import type { DBGame } from '../model/DBGame';
+import { GameNotFoundException } from '../exceptions/GameNotFoundException.js';
 import type { UserFactionDeckService } from '../../auth/services/UserFactionDeckService.js';
 
 export type GameWithMetadata = {
@@ -42,7 +43,7 @@ export class GameManager {
   public getActiveGameOfPlayer(gameId: string, userId: string): GameWithMetadata {
     const activeGame = this.findActiveGameOfPlayer(gameId, userId);
     if (!activeGame) {
-      throw new Error(`Active game with id ${gameId} not found for user ${userId}`);
+      throw new GameNotFoundException(gameId);
     }
     return activeGame;
   }

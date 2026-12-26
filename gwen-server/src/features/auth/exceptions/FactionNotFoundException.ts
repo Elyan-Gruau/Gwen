@@ -1,6 +1,7 @@
-export class FactionNotFoundException extends Error {
+import { HttpError } from '../../../http/HttpError.js';
+
+export class FactionNotFoundException extends HttpError {
   constructor(factionId: string) {
-    super(`Faction ${factionId} not found`);
-    this.name = 'FactionNotFoundException';
+    super(404, `Faction ${factionId} not found`);
   }
 }

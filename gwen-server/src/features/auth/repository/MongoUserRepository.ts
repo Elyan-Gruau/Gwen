@@ -18,6 +18,7 @@ const UserModel: Model<DBUser & Document> = mongoose.model('User', UserSchema);
 
 export class MongoUserRepository implements UserRepository {
   async findById(id: string): Promise<DBUser | null> {
+    if (!mongoose.isValidObjectId(id)) return null;
     return UserModel.findById(id).lean().exec();
   }
 

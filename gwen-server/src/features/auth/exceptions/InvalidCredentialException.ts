@@ -1,10 +1,7 @@
-export class InvalidCredentialException extends Error {
-  constructor(email: string) {
-    super(InvalidCredentialException.buildMessage(email));
-    this.name = 'InvalidCredentialException';
-  }
+import { HttpError } from '../../../http/HttpError.js';
 
-  private static buildMessage(email: string): string {
-    return 'Invalid username or password for username ' + email;
+export class InvalidCredentialException extends HttpError {
+  constructor(email: string) {
+    super(401, `Invalid username or password for username ${email}`);
   }
 }

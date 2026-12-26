@@ -26,6 +26,7 @@ export class MongoGameRepository implements GameRepository {
   }
 
   async findById(id: string): Promise<DBGame | null> {
+    if (!mongoose.isValidObjectId(id)) return null;
     return GameModel.findById(id).lean().exec();
   }
 

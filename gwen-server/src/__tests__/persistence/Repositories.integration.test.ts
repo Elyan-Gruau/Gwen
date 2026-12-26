@@ -83,6 +83,7 @@ describe.each([
       const { users } = repositories;
 
       expect(await users.findById(UNKNOWN_ID)).toBeNull();
+      expect(await users.findById('not-an-id')).toBeNull();
       expect(await users.findByUsername('nobody')).toBeNull();
       expect(await users.existsById(UNKNOWN_ID)).toBe(false);
       await expect(users.updateElo(UNKNOWN_ID, 1300)).rejects.toThrow('User not found');
@@ -181,6 +182,13 @@ describe.each([
       expect(firstPage.total).toBe(3);
       expect(firstPage.content.map((game) => game.winner_id)).toEqual(['third', 'second']);
       expect(secondPage.content.map((game) => game.winner_id)).toEqual(['first']);
+    });
+
+    it('should find nothing for an unknown game', async () => {
+      const { games } = repositories;
+
+      expect(await games.findById(UNKNOWN_ID)).toBeNull();
+      expect(await games.findById('not-an-id')).toBeNull();
     });
 
     it('should update a game', async () => {

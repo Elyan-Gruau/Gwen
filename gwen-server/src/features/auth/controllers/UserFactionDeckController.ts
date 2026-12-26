@@ -14,9 +14,7 @@ import {
 } from 'tsoa';
 import { UserFactionDeckService } from '../services/UserFactionDeckService.js';
 import { UserService } from '../services/UserService.js';
-import { FactionNotFoundException } from '../exceptions/FactionNotFoundException.js';
-import { InvalidDeckException } from '../exceptions/InvalidDeckException.js';
-import { UserNotFoundException } from '../exceptions/UserNotFoundException.js';
+import { HttpError } from '../../../http/HttpError.js';
 import type {
   DTOUpdateUserFactionDeckRequest,
   DTOUserFactionDeck,
@@ -36,68 +34,41 @@ export class UserFactionDeckController extends Controller {
   @SuccessResponse('200', 'List of user faction decks')
   @Response('500', 'Server error')
   public async getUserFactionDecks(@Path() userId: string): Promise<DTOUserFactionDeck[]> {
-    try {
-      const decks = await userFactionDeckService.getUserFactionDecks(userId);
-      return decks.map((deck) => this.toDto(deck));
-    } catch {
-      return this.throwHttpError('Failed to fetch user faction decks', 500);
-    }
+    const decks = await userFactionDeckService.getUserFactionDecks(userId);
+    return decks.map((deck) => this.toDto(deck));
   }
 
   @Get('{userId}/decks/{factionId}')
   @SuccessResponse('200', 'User faction deck')
+  @Response('404', 'Faction not found')
   @Response('500', 'Server error')
   public async getOrCreateUserFactionDeck(
     @Path() userId: string,
     @Path() factionId: string,
   ): Promise<DTOUserFactionDeck> {
-    try {
-      const deck = await userFactionDeckService.getOrCreateUserFactionDeck(userId, factionId);
-      return this.toDto(deck);
-    } catch (error) {
-      if (error instanceof FactionNotFoundException) {
-        return this.throwHttpError(error.message, 404);
-      }
-      return this.throwHttpError('Failed to fetch user faction deck', 500);
-    }
+    return this.toDto(await userFactionDeckService.getOrCreateUserFactionDeck(userId, factionId));
   }
 
   @Put('{userId}/decks/{factionId}')
   @SuccessResponse('200', 'Faction deck updated')
+  @Response('400', 'Card not allowed in this deck')
+  @Response('404', 'Faction not found')
   @Response('500', 'Server error')
   public async updateUserFactionDeck(
     @Path() userId: string,
     @Path() factionId: string,
     @Body() body: DTOUpdateUserFactionDeckRequest,
   ): Promise<DTOUserFactionDeck> {
-    try {
-      let existingDeck = await userFactionDeckService.getUserFactionDeck(userId, factionId);
+    const existingDeck = await userFactionDeckService.getOrCreateUserFactionDeck(userId, factionId);
 
-      // Create deck if it doesn't exist
-      if (!existingDeck) {
-        existingDeck = await userFactionDeckService.getOrCreateUserFactionDeck(userId, factionId);
-      }
-
-      const deckToUpdate: DBUserFactionDeck = {
-        ...existingDeck,
-        leader_card_id:
-          body.leaderCardId === undefined ? existingDeck.leader_card_id : body.leaderCardId,
-        unit_card_ids: body.unitCardIds ?? existingDeck.unit_card_ids,
-        special_card_ids: body.specialCardIds ?? existingDeck.special_card_ids,
-      };
-
-      const result = await userFactionDeckService.updateUserFactionDeck(deckToUpdate);
-      return this.toDto(result);
-    } catch (error) {
-      if (error instanceof FactionNotFoundException) {
-        return this.throwHttpError(error.message, 404);
-      }
-      if (error instanceof InvalidDeckException) {
-        return this.throwHttpError(error.message, 400);
-      }
-      console.error('Error updating user faction deck:', error);
-      return this.throwHttpError('Failed to update user faction deck', 500);
-    }
+    const updatedDeck = await userFactionDeckService.updateUserFactionDeck({
+      ...existingDeck,
+      leader_card_id:
+        body.leaderCardId === undefined ? existingDeck.leader_card_id : body.leaderCardId,
+      unit_card_ids: body.unitCardIds ?? existingDeck.unit_card_ids,
+      special_card_ids: body.specialCardIds ?? existingDeck.special_card_ids,
+    });
+    return this.toDto(updatedDeck);
   }
 
   @Delete('{userId}/decks/{factionId}')
@@ -108,17 +79,11 @@ export class UserFactionDeckController extends Controller {
     @Path() userId: string,
     @Path() factionId: string,
   ): Promise<void> {
-    try {
-      const success = await userFactionDeckService.deleteUserFactionDeck(userId, factionId);
-      if (!success) {
-        return this.throwHttpError('Deck not found', 404);
-      }
-
-      this.setStatus(204);
-      return;
-    } catch {
-      return this.throwHttpError('Failed to delete user faction deck', 500);
+    const isDeleted = await userFactionDeckService.deleteUserFactionDeck(userId, factionId);
+    if (!isDeleted) {
+      throw new HttpError(404, 'Deck not found');
     }
+    this.setStatus(204);
   }
 
   @Patch('{userId}/favorite')
@@ -129,16 +94,8 @@ export class UserFactionDeckController extends Controller {
     @Path() userId: string,
     @Body() body: { factionId: string | null },
   ): Promise<{ favorite_deck: string | null | undefined }> {
-    try {
-      await userService.setFavoriteDeck(userId, body.factionId);
-      return { favorite_deck: body.factionId };
-    } catch (error) {
-      if (error instanceof UserNotFoundException) {
-        return this.throwHttpError('User not found', 404);
-      }
-      console.error('Error setting favorite deck:', error);
-      return this.throwHttpError('Failed to set favorite deck', 500);
-    }
+    await userService.setFavoriteDeck(userId, body.factionId);
+    return { favorite_deck: body.factionId };
   }
 
   @Get('{userId}/favorite')
@@ -148,16 +105,7 @@ export class UserFactionDeckController extends Controller {
   public async getFavoriteDeck(
     @Path() userId: string,
   ): Promise<{ favorite_deck: string | null | undefined }> {
-    try {
-      const favoriteDeck = await userService.getFavoriteDeck(userId);
-      return { favorite_deck: favoriteDeck };
-    } catch (error) {
-      if (error instanceof UserNotFoundException) {
-        return this.throwHttpError('User not found', 404);
-      }
-      console.error('Error getting favorite deck:', error);
-      return this.throwHttpError('Failed to get favorite deck', 500);
-    }
+    return { favorite_deck: await userService.getFavoriteDeck(userId) };
   }
 
   private toDto(deck: DBUserFactionDeck): DTOUserFactionDeck {
@@ -171,12 +119,5 @@ export class UserFactionDeckController extends Controller {
       created_at: deck.created_at?.toISOString(),
       updated_at: deck.updated_at?.toISOString(),
     };
-  }
-
-  private throwHttpError(message: string, status: number): never {
-    this.setStatus(status);
-    const httpError = new Error(message) as Error & { status?: number };
-    httpError.status = status;
-    throw httpError;
   }
 }
