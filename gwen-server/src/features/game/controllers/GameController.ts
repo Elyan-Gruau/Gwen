@@ -26,10 +26,15 @@ import type {
   DTOGameHistoryPage,
   DTOGameHistoryResult,
 } from '../dtos/DTOGame.js';
-import { GameResult, INITIAL_GEMS, TURN_DURATION_SECONDS } from 'gwen-common';
+import { type Game, GameResult, INITIAL_GEMS, TURN_DURATION_SECONDS } from 'gwen-common';
 import type { DBGame } from '../model/DBGame.js';
 import type { AuthenticatedRequest } from '../../../config/authentication.js';
+import { GameNotFoundException } from '../exceptions/GameNotFoundException.js';
+import { IllegalMoveException } from '../exceptions/IllegalMoveException.js';
 import { GameMapper } from '../mappers/GameMapper';
+
+const DEFAULT_HISTORY_LIMIT = 10;
+const MAX_HISTORY_LIMIT = 50;
 
 const gameService = new GameService();
 const gameResultService = new GameResultService(gameService);
@@ -47,36 +52,7 @@ export class GameController extends Controller {
     @Path() gameId: string,
     @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
-    try {
-      const { userId } = request.user;
-      const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
-      const { game } = gameWithMetadata;
-
-      // Auto-pass if the current player's turn has exceeded the time limit
-      const turnStartedAt = game.getTurnStartedAt();
-      const currentPlayerId = game.getCurrentPlayerTurnUserId();
-      if (
-        turnStartedAt &&
-        currentPlayerId &&
-        game.getPhase() === 'PLAY_CARDS' &&
-        !game.hasPlayerPassed(currentPlayerId)
-      ) {
-        const elapsedSeconds = (Date.now() - turnStartedAt.getTime()) / 1000;
-        if (elapsedSeconds >= TURN_DURATION_SECONDS) {
-          game.skipTurn(currentPlayerId);
-          game.autoPassIfNoCards(game.getPlayer1().getUserId());
-          game.autoPassIfNoCards(game.getPlayer2().getUserId());
-        }
-      }
-
-      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
-        return this.throwHttpError(`Active game with ${gameId} not found`, 404);
-      }
-      return this.throwHttpError('Failed to retrieve active game', 500);
-    }
+    return this.play(gameId, request, (game) => this.skipTurnIfTooLong(game));
   }
 
   @Get('{gameId}')
@@ -84,16 +60,11 @@ export class GameController extends Controller {
   @Response('404', 'Game not found')
   @Response('500', 'Server error')
   public async getGame(@Path() gameId: string): Promise<DTOGame> {
-    try {
-      const game = await gameService.getGame(gameId);
-      if (!game) {
-        return this.throwHttpError('Game not found', 404);
-      }
-
-      return this.toDto(game);
-    } catch {
-      return this.throwHttpError('Failed to retrieve game', 500);
+    const game = await gameService.getGame(gameId);
+    if (!game) {
+      throw new GameNotFoundException(gameId);
     }
+    return this.toDto(game);
   }
 
   @Post('{gameId}/end-round')
@@ -105,25 +76,7 @@ export class GameController extends Controller {
     @Path() gameId: string,
     @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
-    try {
-      const { userId } = request.user;
-      const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
-      const game = gameWithMetadata.game;
-
-      // Determine round result and advance game state
-      game.endRound();
-
-      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
-        return this.throwHttpError(`Game ${gameId} not found`, 404);
-      }
-      if (error instanceof Error) {
-        return this.throwHttpError(error.message, 400);
-      }
-      return this.throwHttpError('Failed to end round', 500);
-    }
+    return this.play(gameId, request, (game) => game.endRound());
   }
 
   @Post('{gameId}/start-round')
@@ -135,24 +88,7 @@ export class GameController extends Controller {
     @Path() gameId: string,
     @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
-    try {
-      const { userId } = request.user;
-      const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
-      const game = gameWithMetadata.game;
-
-      game.startRound();
-
-      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
-        return this.throwHttpError(`Game ${gameId} not found`, 404);
-      }
-      if (error instanceof Error) {
-        return this.throwHttpError(error.message, 400);
-      }
-      return this.throwHttpError('Failed to start round', 500);
-    }
+    return this.play(gameId, request, (game) => game.startRound());
   }
 
   @Post('{gameId}/place-card')
@@ -165,35 +101,10 @@ export class GameController extends Controller {
     @Body() body: DTOPlaceCardRequest,
     @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
-    try {
-      const { userId } = request.user;
-      const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
-      const game = gameWithMetadata.game;
-
-      if (!body?.cardId || !body?.rowType) {
-        return this.throwHttpError('cardId and rowType are required', 400);
-      }
-
-      // Place the card
-      game.placeCard(userId, body.cardId, body.rowType);
-
-      // Auto-pass players with no cards left
-      const player1 = game.getPlayer1();
-      const player2 = game.getPlayer2();
-      game.autoPassIfNoCards(player1.getUserId());
-      game.autoPassIfNoCards(player2.getUserId());
-
-      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
-        return this.throwHttpError(`Game ${gameId} not found`, 404);
-      }
-      if (error instanceof Error) {
-        return this.throwHttpError(error.message, 400);
-      }
-      return this.throwHttpError('Failed to place card', 500);
-    }
+    return this.play(gameId, request, (game) => {
+      game.placeCard(request.user.userId, body.cardId, body.rowType);
+      this.passPlayersWithoutCards(game);
+    });
   }
 
   @Post('{gameId}/pass-turn')
@@ -205,31 +116,10 @@ export class GameController extends Controller {
     @Path() gameId: string,
     @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
-    try {
-      const { userId } = request.user;
-      const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
-      const game = gameWithMetadata.game;
-
-      // Pass the turn
-      game.passTurn(userId);
-
-      // Auto-pass players with no cards left
-      const player1 = game.getPlayer1();
-      const player2 = game.getPlayer2();
-      game.autoPassIfNoCards(player1.getUserId());
-      game.autoPassIfNoCards(player2.getUserId());
-
-      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
-        return this.throwHttpError(`Game ${gameId} not found`, 404);
-      }
-      if (error instanceof Error) {
-        return this.throwHttpError(error.message, 400);
-      }
-      return this.throwHttpError('Failed to pass turn', 500);
-    }
+    return this.play(gameId, request, (game) => {
+      game.passTurn(request.user.userId);
+      this.passPlayersWithoutCards(game);
+    });
   }
 
   @Post('{gameId}/resign')
@@ -241,75 +131,92 @@ export class GameController extends Controller {
     @Path() gameId: string,
     @Request() request: AuthenticatedRequest,
   ): Promise<DTOGameWithMetadata> {
-    try {
-      const { userId } = request.user;
-      const gameManager = GameManager.getInstance();
-      const gameWithMetadata = gameManager.getActiveGameOfPlayer(gameId, userId);
-
-      gameWithMetadata.game.resign(userId);
-
-      return await this.toDTOGameWithMetadata(gameWithMetadata, userId);
-    } catch (error) {
-      if (error instanceof Error && error.message.includes('not found')) {
-        return this.throwHttpError(`Game ${gameId} not found`, 404);
-      }
-      if (error instanceof Error) {
-        return this.throwHttpError(error.message, 400);
-      }
-      return this.throwHttpError('Failed to resign', 500);
-    }
+    return this.play(gameId, request, (game) => game.resign(request.user.userId));
   }
 
+  /**
+   * @isInt page must be an integer
+   * @minimum page 0
+   * @isInt limit must be an integer
+   * @minimum limit 1
+   */
   @Get('history/{userId}')
   @SuccessResponse('200', 'Match history')
+  @Response('400', 'Invalid page or limit')
   @Response('500', 'Server error')
   public async getGameHistory(
     @Path() userId: string,
-    @QueryParam() page?: number,
-    @QueryParam() limit?: number,
+    @QueryParam() page: number = 0,
+    @QueryParam() limit: number = DEFAULT_HISTORY_LIMIT,
   ): Promise<DTOGameHistoryPage> {
+    const pageSize = Math.min(limit, MAX_HISTORY_LIMIT);
+    const { content, total } = await gameService.getGameHistory(userId, page, pageSize);
+
+    const opponentIds = [
+      ...new Set(content.map((g) => (g.player1_id === userId ? g.player2_id : g.player1_id))),
+    ];
+    const opponentUsers = await Promise.all(
+      opponentIds.map((id) => getRepositories().users.findById(id)),
+    );
+    const opponentMap: Record<string, string> = {};
+    opponentIds.forEach((id, i) => {
+      opponentMap[id] = opponentUsers[i]?.username ?? id;
+    });
+
+    const entries: DTOGameHistoryEntry[] = content.map((g) => {
+      const opponentId = g.player1_id === userId ? g.player2_id : g.player1_id;
+      let result: DTOGameHistoryResult;
+      if (g.status === 'ABANDONED') {
+        result = 'ABANDONED';
+      } else if (!g.winner_id) {
+        result = 'DRAW';
+      } else if (g.winner_id === userId) {
+        result = 'WIN';
+      } else {
+        result = 'LOSS';
+      }
+      return {
+        _id: g._id?.toString() ?? '',
+        opponent_id: opponentId,
+        opponent_username: opponentMap[opponentId] ?? opponentId,
+        result,
+        status: g.status,
+        created_at: g.created_at?.toISOString(),
+      };
+    });
+
+    return { content: entries, total, page, limit: pageSize };
+  }
+
+  private async play(
+    gameId: string,
+    { user }: AuthenticatedRequest,
+    action: (game: Game) => void,
+  ): Promise<DTOGameWithMetadata> {
+    const activeGame = GameManager.getInstance().getActiveGameOfPlayer(gameId, user.userId);
     try {
-      const p = page ?? 0;
-      const l = Math.min(limit ?? 10, 50);
-      const { content, total } = await gameService.getGameHistory(userId, p, l);
-
-      const opponentIds = [
-        ...new Set(content.map((g) => (g.player1_id === userId ? g.player2_id : g.player1_id))),
-      ];
-      const opponentUsers = await Promise.all(
-        opponentIds.map((id) => getRepositories().users.findById(id)),
-      );
-      const opponentMap: Record<string, string> = {};
-      opponentIds.forEach((id, i) => {
-        opponentMap[id] = opponentUsers[i]?.username ?? id;
-      });
-
-      const entries: DTOGameHistoryEntry[] = content.map((g) => {
-        const opponentId = g.player1_id === userId ? g.player2_id : g.player1_id;
-        let result: DTOGameHistoryResult;
-        if (g.status === 'ABANDONED') {
-          result = 'ABANDONED';
-        } else if (!g.winner_id) {
-          result = 'DRAW';
-        } else if (g.winner_id === userId) {
-          result = 'WIN';
-        } else {
-          result = 'LOSS';
-        }
-        return {
-          _id: g._id?.toString() ?? '',
-          opponent_id: opponentId,
-          opponent_username: opponentMap[opponentId] ?? opponentId,
-          result,
-          status: g.status,
-          created_at: g.created_at?.toISOString(),
-        };
-      });
-
-      return { content: entries, total, page: p, limit: l };
-    } catch {
-      return this.throwHttpError('Failed to fetch match history', 500);
+      action(activeGame.game);
+    } catch (error) {
+      throw new IllegalMoveException(error instanceof Error ? error.message : 'Illegal move');
     }
+    return this.toDTOGameWithMetadata(activeGame, user.userId);
+  }
+
+  private skipTurnIfTooLong(game: Game) {
+    const turnStartedAt = game.getTurnStartedAt();
+    const currentPlayerId = game.getCurrentPlayerTurnUserId();
+    if (!turnStartedAt || !currentPlayerId || game.getPhase() !== 'PLAY_CARDS') return;
+    if (game.hasPlayerPassed(currentPlayerId)) return;
+
+    const elapsedSeconds = (Date.now() - turnStartedAt.getTime()) / 1000;
+    if (elapsedSeconds >= TURN_DURATION_SECONDS) {
+      game.skipTurn(currentPlayerId);
+      this.passPlayersWithoutCards(game);
+    }
+  }
+
+  private passPlayersWithoutCards(game: Game) {
+    game.getPlayers().forEach((player) => game.autoPassIfNoCards(player.getUserId()));
   }
 
   private toDto(game: DBGame): DTOGame {
@@ -374,12 +281,5 @@ export class GameController extends Controller {
       player1_elo: eloByUserId[player1Id].elo,
       player2_elo: eloByUserId[player2Id].elo,
     };
-  }
-
-  private throwHttpError(message: string, status: number): never {
-    this.setStatus(status);
-    const httpError = new Error(message) as Error & { status?: number };
-    httpError.status = status;
-    throw httpError;
   }
 }

@@ -1,6 +1,7 @@
-export class DuplicateUsernameException extends Error {
+import { HttpError } from '../../../http/HttpError.js';
+
+export class DuplicateUsernameException extends HttpError {
   constructor(username: string) {
-    super(`Username '${username}' is already taken. Please choose a different username.`);
-    this.name = 'DuplicateUsernameException';
+    super(409, `Username '${username}' is already taken. Please choose a different username.`);
   }
 }

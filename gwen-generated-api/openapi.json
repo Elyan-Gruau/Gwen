@@ -1080,6 +1080,9 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Invalid page or limit"
+					},
 					"401": {
 						"description": "Unauthorized"
 					},
@@ -1109,8 +1112,10 @@
 						"name": "page",
 						"required": false,
 						"schema": {
-							"format": "double",
-							"type": "number"
+							"default": 0,
+							"format": "int32",
+							"type": "integer",
+							"minimum": 0
 						}
 					},
 					{
@@ -1118,8 +1123,10 @@
 						"name": "limit",
 						"required": false,
 						"schema": {
-							"format": "double",
-							"type": "number"
+							"default": 10,
+							"format": "int32",
+							"type": "integer",
+							"minimum": 1
 						}
 					}
 				]
@@ -1194,6 +1201,9 @@
 					"403": {
 						"description": "Not the owner of the account"
 					},
+					"404": {
+						"description": "Faction not found"
+					},
 					"500": {
 						"description": "Server error"
 					}
@@ -1240,11 +1250,17 @@
 							}
 						}
 					},
+					"400": {
+						"description": "Card not allowed in this deck"
+					},
 					"401": {
 						"description": "Unauthorized"
 					},
 					"403": {
 						"description": "Not the owner of the account"
+					},
+					"404": {
+						"description": "Faction not found"
 					},
 					"500": {
 						"description": "Server error"
@@ -1554,6 +1570,9 @@
 					},
 					"401": {
 						"description": "Unauthorized"
+					},
+					"404": {
+						"description": "User not found"
 					}
 				},
 				"tags": [

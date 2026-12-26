@@ -1,6 +1,7 @@
-export class InvalidDeckException extends Error {
+import { HttpError } from '../../../http/HttpError.js';
+
+export class InvalidDeckException extends HttpError {
   constructor(cardId: string) {
-    super(`Card ${cardId} cannot be added to this deck`);
-    this.name = 'InvalidDeckException';
+    super(400, `Card ${cardId} cannot be added to this deck`);
   }
 }

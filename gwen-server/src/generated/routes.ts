@@ -770,8 +770,20 @@ export function RegisterRoutes(app: Router) {
   // WARNING: This file was auto-generated with tsoa. Please do not modify it. Re-run tsoa to re-generate this file: https://github.com/lukeautry/tsoa
   const argsGameController_getGameHistory: Record<string, TsoaRoute.ParameterSchema> = {
     userId: { in: 'path', name: 'userId', required: true, dataType: 'string' },
-    page: { in: 'query', name: 'page', dataType: 'double' },
-    limit: { in: 'query', name: 'limit', dataType: 'double' },
+    page: {
+      default: 0,
+      in: 'query',
+      name: 'page',
+      dataType: 'integer',
+      validators: { isInt: { errorMsg: 'must be an integer' }, minimum: { value: 0 } },
+    },
+    limit: {
+      default: 10,
+      in: 'query',
+      name: 'limit',
+      dataType: 'integer',
+      validators: { isInt: { errorMsg: 'must be an integer' }, minimum: { value: 1 } },
+    },
   };
   app.get(
     '/api/games/history/:userId',

@@ -1,6 +1,7 @@
-export class IllegalEmailException extends Error {
+import { HttpError } from '../../../http/HttpError.js';
+
+export class IllegalEmailException extends HttpError {
   constructor(email: string) {
-    super(`Illegal email: ${email}. Email must be a valid email address format.`);
-    this.name = 'IllegalEmailException';
+    super(400, `Illegal email: ${email}. Email must be a valid email address format.`);
   }
 }
