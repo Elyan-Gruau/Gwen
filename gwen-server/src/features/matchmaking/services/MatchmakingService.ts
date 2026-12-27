@@ -72,7 +72,7 @@ export class MatchmakingService {
         opponent.userId,
         opponent.player.getDeck().getFactionId(),
       );
-      GameManager.getInstance().activateGame(game, user.player, opponent.player);
+      await GameManager.getInstance().activateGame(game, user.player, opponent.player);
       console.log('Game created with id: ', game._id?.toString());
 
       this.onMatchFound?.({

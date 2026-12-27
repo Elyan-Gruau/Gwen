@@ -1,5 +1,7 @@
 import { Deck } from './Deck';
 import { INITIAL_GEMS } from '../constants';
+import type { PlayerSnapshot } from '../types/game/GameSnapshot';
+import type { DatapackCardIndex } from './DatapackCardIndex';
 
 export class Player {
   private readonly userId: string;
@@ -12,6 +14,22 @@ export class Player {
     this.deck = deck;
     this.gems = INITIAL_GEMS;
     this.passed = false;
+  }
+
+  static fromSnapshot(snapshot: PlayerSnapshot, cardIndex: DatapackCardIndex): Player {
+    const player = new Player(snapshot.userId, Deck.fromSnapshot(snapshot.deck, cardIndex));
+    player.gems = snapshot.gems;
+    player.passed = snapshot.hasPassed;
+    return player;
+  }
+
+  toSnapshot(): PlayerSnapshot {
+    return {
+      userId: this.userId,
+      gems: this.gems,
+      hasPassed: this.passed,
+      deck: this.deck.toSnapshot(),
+    };
   }
 
   getUserId(): string {

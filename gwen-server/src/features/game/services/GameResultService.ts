@@ -1,21 +1,19 @@
 import { GameResult, type Game } from 'gwen-common';
 import { getRepositories } from '../../../persistence/repositories.js';
+import type { DBGame, EloByUserId, PlayerElo } from '../model/DBGame.js';
 import { EloService } from './EloService.js';
-import type { GameWithMetadata } from './GameManager.js';
 import type { GameService } from './GameService.js';
 
-type PlayerElo = { elo: number; change: number };
-type EloByUserId = Record<string, PlayerElo>;
+type EndedGame = { metadata: DBGame; game: Game };
 
 const DEFAULT_ELO = 1200;
 
 export class GameResultService {
-  private readonly computedElo = new WeakMap<Game, EloByUserId>();
   private readonly savedResults = new WeakMap<Game, Promise<EloByUserId>>();
 
   constructor(private readonly gameService: GameService) {}
 
-  saveOnce(endedGame: GameWithMetadata): Promise<EloByUserId> {
+  saveOnce(endedGame: EndedGame): Promise<EloByUserId> {
     const { game } = endedGame;
     const alreadySaved = this.savedResults.get(game);
     if (alreadySaved) return alreadySaved;
@@ -28,10 +26,13 @@ export class GameResultService {
     return saving;
   }
 
-  private async save({ game, metadata }: GameWithMetadata): Promise<EloByUserId> {
-    const eloByUserId = this.computedElo.get(game) ?? (await this.computeElo(game));
-    this.computedElo.set(game, eloByUserId);
-    await this.gameService.finishGame(metadata._id?.toString() ?? '', game.getWinnerId() ?? '');
+  private async save({ game, metadata }: EndedGame): Promise<EloByUserId> {
+    const eloByUserId = metadata.elo_by_user_id ?? (await this.computeElo(game));
+    metadata.elo_by_user_id = eloByUserId;
+    if (metadata.elo_applied) return eloByUserId;
+
+    const gameId = metadata._id?.toString() ?? '';
+    await this.gameService.finishGame(gameId, game.getWinnerId() ?? '', eloByUserId);
 
     const { users } = getRepositories();
     for (const [userId, { elo }] of Object.entries(eloByUserId)) {
@@ -39,6 +40,7 @@ export class GameResultService {
         await users.updateElo(userId, elo);
       }
     }
+    await this.gameService.markEloAsApplied(gameId);
     return eloByUserId;
   }
 

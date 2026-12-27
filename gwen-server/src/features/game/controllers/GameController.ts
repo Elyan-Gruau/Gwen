@@ -13,7 +13,8 @@ import {
   Tags,
 } from 'tsoa';
 import { GameService } from '../services/GameService.js';
-import { GameManager, GameWithMetadata } from '../services/GameManager.js';
+import type { ActiveGame } from '../services/ActiveGame.js';
+import { GameManager } from '../services/GameManager.js';
 import { GameResultService } from '../services/GameResultService.js';
 import { getRepositories } from '../../../persistence/repositories.js';
 
@@ -193,12 +194,13 @@ export class GameController extends Controller {
     { user }: AuthenticatedRequest,
     action: (game: Game) => void,
   ): Promise<DTOGameWithMetadata> {
-    const activeGame = GameManager.getInstance().getActiveGameOfPlayer(gameId, user.userId);
+    const activeGame = await GameManager.getInstance().getActiveGameOfPlayer(gameId, user.userId);
     try {
       action(activeGame.game);
     } catch (error) {
       throw new IllegalMoveException(error instanceof Error ? error.message : 'Illegal move');
     }
+    await activeGame.save();
     return this.toDTOGameWithMetadata(activeGame, user.userId);
   }
 
@@ -232,10 +234,10 @@ export class GameController extends Controller {
   }
 
   private async toDTOGameWithMetadata(
-    gameWithMetadata: GameWithMetadata,
+    activeGame: ActiveGame,
     viewerId: string,
   ): Promise<DTOGameWithMetadata> {
-    const { metadata, game } = gameWithMetadata;
+    const { metadata, game } = activeGame;
 
     // Fetch usernames
     const player1Id = game.getPlayer1().getUserId();
@@ -256,13 +258,13 @@ export class GameController extends Controller {
       game: {
         ...GameMapper.toDTO(game, viewerId),
         lastRoundResult: GameMapper.toRoundEndResult(game),
-        gameEndResult: game.isGameEnded() ? await this.toGameEndResult(gameWithMetadata) : null,
+        gameEndResult: game.isGameEnded() ? await this.toGameEndResult(activeGame) : null,
       },
       usernames,
     };
   }
 
-  private async toGameEndResult(endedGame: GameWithMetadata): Promise<DTOGameEndResult> {
+  private async toGameEndResult(endedGame: ActiveGame): Promise<DTOGameEndResult> {
     const { game } = endedGame;
     const player1Id = game.getPlayer1().getUserId();
     const player2Id = game.getPlayer2().getUserId();

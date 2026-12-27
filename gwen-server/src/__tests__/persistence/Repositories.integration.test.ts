@@ -1,6 +1,7 @@
 import os from 'node:os';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import { Deck, Game, GwenConfig, Player } from 'gwen-common';
 import type { DBUser } from '../../features/auth/model/DBUser';
 import type { DBUserFactionDeck } from '../../features/auth/model/DBUserFactionDeck';
 import type { DBGame } from '../../features/game/model/DBGame';
@@ -37,6 +38,14 @@ const aGame = (createdAt: string, changes: Partial<DBGame> = {}): DBGame => ({
   created_at: new Date(createdAt),
   ...changes,
 });
+
+const createPlayer = (userId: string) => {
+  const [faction] = GwenConfig.getCurrentDatapack().getFactions();
+  const deck = new Deck(faction.getId(), faction.getLeaders()[0]);
+  deck.setDrawPile(faction.getUnits());
+  deck.drawCards(10);
+  return new Player(userId, deck);
+};
 
 const idOf = (document: { _id?: { toString(): string } }) => document._id!.toString();
 
@@ -189,6 +198,21 @@ describe.each([
 
       expect(await games.findById(UNKNOWN_ID)).toBeNull();
       expect(await games.findById('not-an-id')).toBeNull();
+    });
+
+    it('should keep the state and the ELO of a game', async () => {
+      const { games } = repositories;
+      const id = idOf(await games.save(aGame('2026-01-01', { status: 'ACTIVE' })));
+      const players = [createPlayer('alice'), createPlayer('bob')] as const;
+      const state = new Game(...players).toSnapshot();
+      const elo_by_user_id = { alice: { elo: 1216, change: 16 }, bob: { elo: 1184, change: -16 } };
+
+      await games.update(id, { state });
+      await games.update(id, { elo_by_user_id });
+
+      const game = await games.findById(id);
+      expect(game?.state).toEqual(state);
+      expect(game?.elo_by_user_id).toEqual(elo_by_user_id);
     });
 
     it('should update a game', async () => {

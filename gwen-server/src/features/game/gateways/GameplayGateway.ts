@@ -6,8 +6,6 @@ import { GameMapper } from '../mappers/GameMapper';
 
 export class GameplayGateway {
   private gameManager: GameManager;
-  // Map: gameId → Set of socket.ids
-  private gameRooms: Map<string, Set<string>> = new Map();
 
   constructor(private io: Server) {
     this.gameManager = GameManager.getInstance();
@@ -19,21 +17,8 @@ export class GameplayGateway {
     this.io.on('connection', (socket: Socket) => {
       console.log(`Socket connected for gameplay: ${socket.id}`);
 
-      // Join a game room
-      socket.on('gameplay:join-game', (data?: { gameId?: unknown }) => {
-        const gameId = data?.gameId;
-        if (typeof gameId !== 'string') return;
-        if (!this.gameManager.findActiveGameOfPlayer(gameId, socket.data.userId)) return;
-
-        socket.join(`game:${gameId}`);
-
-        // Track the socket in the game room
-        if (!this.gameRooms.has(gameId)) {
-          this.gameRooms.set(gameId, new Set());
-        }
-        this.gameRooms.get(gameId)!.add(socket.id);
-
-        console.log(`Socket ${socket.id} joined game ${gameId}`);
+      socket.on('gameplay:join-game', async (data?: { gameId?: unknown }) => {
+        await this.handleJoinGame(socket, data?.gameId);
       });
 
       // Handle play card action
@@ -44,25 +29,34 @@ export class GameplayGateway {
       // Handle disconnect
       socket.on('disconnect', () => {
         console.log(`Gameplay socket disconnected: ${socket.id}`);
-        // Clean up from game rooms
-        for (const [gameId, sockets] of this.gameRooms) {
-          sockets.delete(socket.id);
-          if (sockets.size === 0) {
-            this.gameRooms.delete(gameId);
-          }
-        }
       });
     });
+  }
+
+  private async handleJoinGame(socket: Socket, gameId: unknown) {
+    if (typeof gameId !== 'string') return;
+
+    try {
+      const game = await this.gameManager.findActiveGameOfPlayer(gameId, socket.data.userId);
+      if (!game || !socket.connected) return;
+
+      await socket.join(`game:${gameId}`);
+      console.log(`Socket ${socket.id} joined game ${gameId}`);
+    } catch (error) {
+      console.error('Error joining game:', error);
+    }
   }
 
   private async handlePlayCard(socket: Socket, request: PlayCardRequest) {
     try {
       const { gameId, cardId, rowType } = request;
       const { userId } = socket.data;
-      const { game } = this.gameManager.getActiveGameOfPlayer(gameId, userId);
+      const activeGame = await this.gameManager.getActiveGameOfPlayer(gameId, userId);
+      const { game } = activeGame;
 
       game.placeCard(userId, cardId, rowType);
       game.getPlayers().forEach((player) => game.autoPassIfNoCards(player.getUserId()));
+      await activeGame.save();
 
       this.respondToPlayCard(socket, { success: true, message: 'Card played successfully' });
       await this.broadcastGameState(gameId, game);

@@ -53,9 +53,9 @@ describe('HTTP errors', () => {
 
     const game = await new GameService().createGame(userId, 'deck', bobId, 'deck');
     gameId = game._id!.toString();
-    GameManager.getInstance()
-      .activateGame(game, createPlayer(userId), createPlayer(bobId))
-      .startRound();
+    const players = [createPlayer(userId), createPlayer(bobId)] as const;
+    const activeGame = await GameManager.getInstance().activateGame(game, ...players);
+    activeGame.game.startRound();
 
     server = createServer(createApp('http://localhost'));
     await new Promise<void>((resolve) => server.listen(0, resolve));

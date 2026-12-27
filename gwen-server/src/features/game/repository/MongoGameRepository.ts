@@ -10,7 +10,9 @@ const GameSchema = new Schema<DBGame & Document>({
   player2_selected_deck_id: { type: String, required: true },
   status: { type: String, enum: ['ACTIVE', 'FINISHED', 'ABANDONED'], default: 'ACTIVE' },
   winner_id: { type: String, default: null },
+  elo_by_user_id: { type: Schema.Types.Mixed },
   elo_applied: { type: Boolean, default: false },
+  state: { type: Schema.Types.Mixed },
   created_at: { type: Date, default: Date.now },
   updated_at: { type: Date, default: Date.now },
 });
@@ -46,6 +48,7 @@ export class MongoGameRepository implements GameRepository {
     };
     const [content, total] = await Promise.all([
       GameModel.find(filter)
+        .select({ state: 0 })
         .sort({ created_at: -1 })
         .skip(options.page * options.limit)
         .limit(options.limit)

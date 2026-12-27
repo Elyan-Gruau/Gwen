@@ -80,9 +80,8 @@ describe('Access control', () => {
       FACTION_ID,
     );
     const players = [await createPlayer(alice), await createPlayer(bob)] as const;
-    GameManager.getInstance()
-      .activateGame(game, ...players)
-      .startRound();
+    const activeGame = await GameManager.getInstance().activateGame(game, ...players);
+    activeGame.game.startRound();
     return game._id!.toString();
   };
 

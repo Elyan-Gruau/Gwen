@@ -5,6 +5,8 @@ import type { UnitCard } from './cards/UnitCard';
 import { GameResult } from '../types/GameResultType';
 import type { RangeType, UnitsRangeType } from '../types/RangeType';
 import type { PlayableCard } from '../types/Card';
+import type { GameSnapshot, PlayerProgressSnapshot } from '../types/game/GameSnapshot';
+import type { DatapackCardIndex } from './DatapackCardIndex';
 
 export class Game {
   private phase: GamePhase;
@@ -47,6 +49,68 @@ export class Game {
       [player1.getUserId(), []],
       [player2.getUserId(), []],
     ]);
+  }
+
+  /**
+   * Rebuild a saved game. The current turn starts again with a full timer,
+   * so a player never loses it because the server was down.
+   */
+  static fromSnapshot(snapshot: GameSnapshot, cardIndex: DatapackCardIndex): Game {
+    const { player1, player2 } = snapshot;
+    const game = new Game(
+      Player.fromSnapshot(player1.player, cardIndex),
+      Player.fromSnapshot(player2.player, cardIndex),
+    );
+    game.phase = snapshot.phase;
+    game.currentRound = snapshot.currentRound;
+    game.currentPlayerTurnUserId = snapshot.currentPlayerTurnUserId;
+    game.turnStartedAt = snapshot.currentPlayerTurnUserId ? new Date() : null;
+    game.lastRoundNumber = snapshot.lastRoundNumber;
+    game.lastRoundWinnerId = snapshot.lastRoundWinnerId;
+    game.player1Rows = PlayerRows.fromSnapshot(player1.player.userId, player1.rows, cardIndex);
+    game.player2Rows = PlayerRows.fromSnapshot(player2.player.userId, player2.rows, cardIndex);
+    game.restorePlayerProgress(player1);
+    game.restorePlayerProgress(player2);
+    return game;
+  }
+
+  toSnapshot(): GameSnapshot {
+    return {
+      phase: this.phase,
+      currentRound: this.currentRound,
+      currentPlayerTurnUserId: this.currentPlayerTurnUserId,
+      lastRoundNumber: this.lastRoundNumber,
+      lastRoundWinnerId: this.lastRoundWinnerId,
+      player1: this.toPlayerProgressSnapshot(this.player1),
+      player2: this.toPlayerProgressSnapshot(this.player2),
+    };
+  }
+
+  private toPlayerProgressSnapshot(player: Player): PlayerProgressSnapshot {
+    const userId = player.getUserId();
+    return {
+      player: player.toSnapshot(),
+      rows: this.getPlayerRows(userId).toSnapshot(),
+      cardsPlayedThisRound: [...(this.lastCardsPlayedByUserId.get(userId) ?? [])],
+      lastRoundResult: this.getLastRoundResult(userId),
+      lastRoundScore: this.lastRoundScores.get(userId) ?? null,
+      gameResult: this.getGameResult(userId),
+    };
+  }
+
+  private restorePlayerProgress(progress: PlayerProgressSnapshot): void {
+    const { userId } = progress.player;
+    this.lastCardsPlayedByUserId.set(userId, [...progress.cardsPlayedThisRound]);
+    if (progress.lastRoundResult) {
+      this.lastRoundResult.set(userId, progress.lastRoundResult);
+    }
+    if (progress.lastRoundScore !== null) {
+      this.lastRoundScores.set(userId, progress.lastRoundScore);
+    }
+    if (progress.gameResult) {
+      this.gameResult ??= new Map();
+      this.gameResult.set(userId, progress.gameResult);
+    }
   }
 
   getPlayers(): Player[] {

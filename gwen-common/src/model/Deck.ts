@@ -1,6 +1,8 @@
 import type { UnitCard } from './cards/UnitCard';
 import { type PlayableCard } from '../types/Card';
+import type { DeckSnapshot } from '../types/game/GameSnapshot';
 import { LeaderCard } from './cards/LeaderCard';
+import type { DatapackCardIndex } from './DatapackCardIndex';
 
 export class Deck {
   private hand: PlayableCard[];
@@ -15,6 +17,26 @@ export class Deck {
     this.hand = [];
     this.discarded = [];
     this.drawPile = [];
+  }
+
+  static fromSnapshot(snapshot: DeckSnapshot, cardIndex: DatapackCardIndex): Deck {
+    const toCard = (cardId: string) => cardIndex.findPlayableCardById(cardId);
+    const deck = new Deck(snapshot.factionId, cardIndex.findLeaderCardById(snapshot.leaderId));
+    deck.hand = snapshot.hand.map(toCard);
+    deck.drawPile = snapshot.drawPile.map(toCard);
+    deck.discarded = snapshot.discarded.map(toCard);
+    return deck;
+  }
+
+  toSnapshot(): DeckSnapshot {
+    const toId = (card: PlayableCard) => card.getId();
+    return {
+      factionId: this.factionId,
+      leaderId: this.leader.getId(),
+      hand: this.hand.map(toId),
+      drawPile: this.drawPile.map(toId),
+      discarded: this.discarded.map(toId),
+    };
   }
 
   resurrectCard(card: PlayableCard) {
